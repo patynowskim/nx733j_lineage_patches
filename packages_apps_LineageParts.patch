@@ -1,0 +1,338 @@
+diff --git a/res/values-pl/strings.xml b/res/values-pl/strings.xml
+index a93c720..beaf2f9 100644
+--- a/res/values-pl/strings.xml
++++ b/res/values-pl/strings.xml
+@@ -188,6 +188,7 @@
+     <string name="home_answer_call_summary">Odbieraj połączenia przychodzące za pomocą przycisku \"Ekranu głównego\"</string>
+     <string name="extras_title">Dodatki</string>
+     <string name="additional_buttons_title">Dodatkowe przyciski</string>
++    <string name="nubia_buttons_category_title">Suwak boczny i przycisk aparatu</string>
+     <string name="click_partial_screenshot_title">Częściowy zrzut ekranu</string>
+     <string name="click_partial_screenshot_summary"> Wciśnij przyciski ściszania i zasilania, aby wykonać częściowy zrzut ekranu</string>
+     <string name="button_backlight_title">Podświetlenie</string>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index f4f63eb..d1deaeb 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -228,6 +228,7 @@
+     <string name="home_answer_call_summary">Answer incoming calls by pressing the home button</string>
+     <string name="extras_title">Extras</string>
+     <string name="additional_buttons_title">Additional buttons</string>
++    <string name="nubia_buttons_category_title">Side slider &amp; camera button</string>
+     <string name="click_partial_screenshot_title">Click to partial screenshot</string>
+     <string name="click_partial_screenshot_summary">Short click Volume Down and Power to take partial screenshot</string>
+ 
+diff --git a/res/xml/button_settings.xml b/res/xml/button_settings.xml
+index 72f2b36..47c9457 100644
+--- a/res/xml/button_settings.xml
++++ b/res/xml/button_settings.xml
+@@ -269,6 +269,10 @@
+ 
+     </PreferenceCategory>
+ 
++    <PreferenceCategory
++        android:key="nubia_buttons_category"
++        android:title="@string/nubia_buttons_category_title" />
++
+     <PreferenceCategory
+         android:key="volume_keys"
+         android:title="@string/hardware_keys_volume_keys_title" >
+diff --git a/src/org/lineageos/lineageparts/input/ButtonSettings.java b/src/org/lineageos/lineageparts/input/ButtonSettings.java
+index e14655c..766ec1d 100644
+--- a/src/org/lineageos/lineageparts/input/ButtonSettings.java
++++ b/src/org/lineageos/lineageparts/input/ButtonSettings.java
+@@ -12,11 +12,17 @@ import static com.android.systemui.shared.recents.utilities.Utilities.isLargeScr
+ 
+ import static org.lineageos.internal.util.DeviceKeysConstants.*;
+ 
++import android.app.AlertDialog;
++import android.content.ComponentName;
+ import android.content.ContentResolver;
+ import android.content.Context;
++import android.content.Intent;
+ import android.content.SharedPreferences;
+ import android.content.om.IOverlayManager;
++import android.content.pm.PackageManager;
++import android.content.pm.ResolveInfo;
+ import android.content.res.Resources;
++import android.graphics.drawable.Drawable;
+ import android.os.Bundle;
+ import android.os.Handler;
+ import android.os.Looper;
+@@ -28,8 +34,13 @@ import android.util.ArraySet;
+ import android.util.Log;
+ import android.view.Display;
+ import android.view.IWindowManager;
++import android.view.View;
++import android.view.ViewGroup;
+ import android.view.WindowManagerGlobal;
++import android.widget.ArrayAdapter;
++import android.widget.TextView;
+ 
++import androidx.annotation.NonNull;
+ import androidx.preference.ListPreference;
+ import androidx.preference.Preference;
+ import androidx.preference.PreferenceCategory;
+@@ -49,6 +60,7 @@ import org.lineageos.lineageparts.utils.TelephonyUtils;
+ 
+ import java.util.ArrayList;
+ import java.util.Arrays;
++import java.util.Collections;
+ import java.util.List;
+ import java.util.Set;
+ 
+@@ -106,8 +118,21 @@ public class ButtonSettings extends SettingsPreferenceFragment
+     private static final String CATEGORY_APPSWITCH = "app_switch_key";
+     private static final String CATEGORY_CAMERA = "camera_key";
+     private static final String CATEGORY_VOLUME = "volume_keys";
++    private static final String CATEGORY_NUBIA = "nubia_buttons_category";
+     private static final String CATEGORY_NAVBAR = "navigation_bar_category";
+     private static final String CATEGORY_EXTRAS = "extras_category";
++    private static final String KEY_ADDITIONAL_BUTTONS = "additional_buttons";
++
++    private static final String NUBIA_PARTS_PKG = "com.nubia.nx733j.parts";
++    private static final String NUBIA_APP_PREFIX = "app:";
++    private static final String[] NUBIA_ACTION_KEYS = {
++            "nubia_slide_on", "nubia_slide_off",
++            "nubia_cam_half", "nubia_cam_full", "nubia_cam_double"
++    };
++    private static final String[] NUBIA_ACTION_TITLES = {
++            "slide_on_title", "slide_off_title",
++            "cam_half_title", "cam_full_title", "cam_double_title"
++    };
+ 
+     private ListPreference mBackLongPressAction;
+     private ListPreference mHomeLongPressAction;
+@@ -135,6 +160,10 @@ public class ButtonSettings extends SettingsPreferenceFragment
+     private SwitchPreferenceCompat mEnableTaskbar;
+ 
+     private PreferenceCategory mNavigationPreferencesCat;
++    private final List<ListPreference> mNubiaActionPrefs = new ArrayList<>();
++    private Resources mNubiaRes;
++    private String[] mNubiaIds;
++    private String[] mNubiaLabels;
+ 
+     private Handler mHandler;
+ 
+@@ -179,6 +208,8 @@ public class ButtonSettings extends SettingsPreferenceFragment
+         final PreferenceCategory cameraCategory = prefScreen.findPreference(CATEGORY_CAMERA);
+         final PreferenceCategory extrasCategory = prefScreen.findPreference(CATEGORY_EXTRAS);
+ 
++        setupNubiaButtons(prefScreen, extrasCategory);
++
+         // Power button ends calls.
+         mPowerEndCall = findPreference(KEY_POWER_END_CALL);
+ 
+@@ -547,6 +578,202 @@ public class ButtonSettings extends SettingsPreferenceFragment
+                 (incallHomeBehavior == LineageSettings.Secure.RING_HOME_BUTTON_BEHAVIOR_ANSWER);
+             mHomeAnswerCall.setChecked(homeButtonAnswersCall);
+         }
++
++        for (ListPreference pref : mNubiaActionPrefs) {
++            updateNubiaActionPref(pref, Settings.System.getString(
++                    getContentResolver(), pref.getKey()));
++        }
++    }
++
++    private static Resources getNubiaResources(Context context) {
++        try {
++            return context.createPackageContext(NUBIA_PARTS_PKG, Context.CONTEXT_IGNORE_SECURITY)
++                    .getResources();
++        } catch (PackageManager.NameNotFoundException e) {
++            return null;
++        }
++    }
++
++    private static String nubiaString(Resources r, String name, String fallback) {
++        int id = r.getIdentifier(name, "string", NUBIA_PARTS_PKG);
++        return id != 0 ? r.getString(id) : fallback;
++    }
++
++    private static String[] nubiaArray(Resources r, String name) {
++        int id = r.getIdentifier(name, "array", NUBIA_PARTS_PKG);
++        return id != 0 ? r.getStringArray(id) : null;
++    }
++
++    private void setupNubiaButtons(PreferenceScreen prefScreen, PreferenceCategory extrasCat) {
++        PreferenceCategory nubiaCat = prefScreen.findPreference(CATEGORY_NUBIA);
++        if (nubiaCat == null) return;
++        mNubiaRes = getNubiaResources(requireContext());
++        if (mNubiaRes == null) {
++            prefScreen.removePreference(nubiaCat);
++            return;
++        }
++        mNubiaIds = nubiaArray(mNubiaRes, "action_ids");
++        mNubiaLabels = nubiaArray(mNubiaRes, "action_labels");
++        if (mNubiaIds == null || mNubiaLabels == null) {
++            prefScreen.removePreference(nubiaCat);
++            return;
++        }
++
++        mNubiaActionPrefs.clear();
++        for (int i = 0; i < NUBIA_ACTION_KEYS.length; i++) {
++            addNubiaActionPref(nubiaCat, NUBIA_ACTION_KEYS[i],
++                    nubiaString(mNubiaRes, NUBIA_ACTION_TITLES[i], NUBIA_ACTION_KEYS[i]));
++        }
++        addNubiaDelayPref(nubiaCat);
++        addNubiaSwitchPref(nubiaCat, "nubia_cam_passthrough",
++                "cam_passthrough_title", "cam_passthrough_summary", true);
++        addNubiaSwitchPref(nubiaCat, "nubia_cam_screen_off",
++                "cam_screen_off_title", "cam_screen_off_summary", true);
++        addNubiaSwitchPref(nubiaCat, "nubia_btn_haptic",
++                "btn_haptic_title", "btn_haptic_summary", true);
++
++        if (extrasCat != null) {
++            Preference extra = extrasCat.findPreference(KEY_ADDITIONAL_BUTTONS);
++            if (extra != null) extrasCat.removePreference(extra);
++        }
++    }
++
++    private void addNubiaActionPref(PreferenceCategory cat, String key, String title) {
++        ListPreference pref = new ListPreference(requireContext());
++        pref.setKey(key);
++        pref.setTitle(title);
++        pref.setDialogTitle(title);
++        pref.setEntries(mNubiaLabels);
++        pref.setEntryValues(mNubiaIds);
++        pref.setPersistent(false);
++        updateNubiaActionPref(pref, Settings.System.getString(getContentResolver(), key));
++        pref.setOnPreferenceChangeListener((p, newVal) -> {
++            String v = String.valueOf(newVal);
++            if (NUBIA_APP_PREFIX.equals(v)) {
++                showNubiaAppPicker(pref, key);
++                return false;
++            }
++            Settings.System.putString(getContentResolver(), key, v);
++            updateNubiaActionPref(pref, v);
++            return true;
++        });
++        cat.addPreference(pref);
++        mNubiaActionPrefs.add(pref);
++    }
++
++    private void addNubiaDelayPref(PreferenceCategory cat) {
++        String[] entries = nubiaArray(mNubiaRes, "cam_half_delay_entries");
++        String[] values = nubiaArray(mNubiaRes, "cam_half_delay_values");
++        if (entries == null || values == null) return;
++        String key = "nubia_cam_half_delay";
++        String title = nubiaString(mNubiaRes, "cam_half_delay_title", key);
++        ListPreference pref = new ListPreference(requireContext());
++        pref.setKey(key);
++        pref.setTitle(title);
++        pref.setDialogTitle(title);
++        pref.setEntries(entries);
++        pref.setEntryValues(values);
++        pref.setPersistent(false);
++        String cur = String.valueOf(Settings.System.getInt(getContentResolver(), key, 350));
++        pref.setValue(cur);
++        pref.setSummary(pref.getEntry());
++        pref.setOnPreferenceChangeListener((p, newVal) -> {
++            String v = String.valueOf(newVal);
++            Settings.System.putInt(getContentResolver(), key, Integer.parseInt(v));
++            int idx = pref.findIndexOfValue(v);
++            if (idx >= 0) pref.setSummary(pref.getEntries()[idx]);
++            return true;
++        });
++        cat.addPreference(pref);
++    }
++
++    private void addNubiaSwitchPref(PreferenceCategory cat, String key,
++            String titleName, String summaryName, boolean def) {
++        SwitchPreferenceCompat pref = new SwitchPreferenceCompat(requireContext());
++        pref.setKey(key);
++        pref.setTitle(nubiaString(mNubiaRes, titleName, key));
++        pref.setSummary(nubiaString(mNubiaRes, summaryName, ""));
++        pref.setPersistent(false);
++        pref.setChecked(Settings.System.getInt(getContentResolver(), key, def ? 1 : 0) == 1);
++        pref.setOnPreferenceChangeListener((p, newVal) -> {
++            Settings.System.putInt(getContentResolver(), key,
++                    Boolean.TRUE.equals(newVal) ? 1 : 0);
++            return true;
++        });
++        cat.addPreference(pref);
++    }
++
++    private void updateNubiaActionPref(ListPreference pref, String value) {
++        if (mNubiaIds == null || mNubiaLabels == null) return;
++        if (value != null && value.startsWith(NUBIA_APP_PREFIX)) {
++            pref.setValue(NUBIA_APP_PREFIX);
++            String comp = value.substring(NUBIA_APP_PREFIX.length());
++            int fmtId = mNubiaRes.getIdentifier("launch_app_prefix", "string", NUBIA_PARTS_PKG);
++            String label = resolveAppLabel(comp);
++            pref.setSummary(fmtId != 0 ? mNubiaRes.getString(fmtId, label) : label);
++            return;
++        }
++        String v = (value == null) ? "none" : value;
++        pref.setValue(v);
++        for (int i = 0; i < mNubiaIds.length && i < mNubiaLabels.length; i++) {
++            if (mNubiaIds[i].equals(v)) {
++                pref.setSummary(mNubiaLabels[i]);
++                return;
++            }
++        }
++        pref.setSummary(mNubiaLabels[0]);
++    }
++
++    private String resolveAppLabel(String component) {
++        PackageManager pm = requireContext().getPackageManager();
++        ComponentName cn = ComponentName.unflattenFromString(component);
++        if (cn != null) {
++            try {
++                return String.valueOf(pm.getActivityInfo(cn, 0).loadLabel(pm));
++            } catch (PackageManager.NameNotFoundException ignored) {
++            }
++        }
++        return component;
++    }
++
++    private void showNubiaAppPicker(ListPreference pref, String key) {
++        Context ctx = requireContext();
++        PackageManager pm = ctx.getPackageManager();
++        Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
++        List<ResolveInfo> resolved = pm.queryIntentActivities(main, 0);
++        List<ResolveInfo> sorted = new ArrayList<>(resolved);
++        Collections.sort(sorted, (a, b) -> String.valueOf(a.loadLabel(pm))
++                .compareToIgnoreCase(String.valueOf(b.loadLabel(pm))));
++        int iconSize = (int) (32 * getResources().getDisplayMetrics().density);
++        ArrayAdapter<ResolveInfo> adapter = new ArrayAdapter<>(ctx,
++                android.R.layout.select_dialog_item, android.R.id.text1, sorted) {
++            @NonNull
++            @Override
++            public View getView(int pos, View convertView, @NonNull ViewGroup parent) {
++                TextView tv = (TextView) super.getView(pos, convertView, parent);
++                ResolveInfo ri = sorted.get(pos);
++                tv.setText(ri.loadLabel(pm));
++                Drawable d = ri.loadIcon(pm);
++                if (d != null) {
++                    d.setBounds(0, 0, iconSize, iconSize);
++                    tv.setCompoundDrawablesRelative(d, null, null, null);
++                    tv.setCompoundDrawablePadding(iconSize / 2);
++                }
++                return tv;
++            }
++        };
++        new AlertDialog.Builder(ctx)
++                .setTitle(nubiaString(mNubiaRes, "pick_app_title", "Choose application"))
++                .setAdapter(adapter, (d, which) -> {
++                    ResolveInfo ri = sorted.get(which);
++                    ComponentName cn = new ComponentName(
++                            ri.activityInfo.packageName, ri.activityInfo.name);
++                    String val = NUBIA_APP_PREFIX + cn.flattenToString();
++                    Settings.System.putString(getContentResolver(), key, val);
++                    updateNubiaActionPref(pref, val);
++                })
++                .setNegativeButton(android.R.string.cancel, null)
++                .show();
+     }
+ 
+     private ListPreference initList(String key, Action value) {
+@@ -951,6 +1178,9 @@ public class ButtonSettings extends SettingsPreferenceFragment
+                     result.add(KEY_EDGE_LONG_SWIPE);
+                 }
+             }
++            if (getNubiaResources(context) == null) {
++                result.add(CATEGORY_NUBIA);
++            }
+             return result;
+         }
+     };

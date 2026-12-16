@@ -1,0 +1,12 @@
+diff --git a/vold.rc b/vold.rc
+index bf72b0c..af9dde1 100644
+--- a/vold.rc
++++ b/vold.rc
+@@ -7,4 +7,6 @@ service vold /system/bin/vold \
+     shutdown critical
+     group root reserved_disk
+     user root
+-    reboot_on_failure reboot,vold-failed
++    # TEMP (vendor-porting diagnostic 2026-12-11): reboot_on_failure removed so the
++    # system survives vold's exit and we can capture logcat to find vold's real error.
++    # RESTORE the line "reboot_on_failure reboot,vold-failed" before the final build.

@@ -1,0 +1,16 @@
+diff --git a/PermissionController/role-controller/java/com/android/role/controller/behavior/HomeRoleBehavior.java b/PermissionController/role-controller/java/com/android/role/controller/behavior/HomeRoleBehavior.java
+index b226674a0e..601c8b45fd 100644
+--- a/PermissionController/role-controller/java/com/android/role/controller/behavior/HomeRoleBehavior.java
++++ b/PermissionController/role-controller/java/com/android/role/controller/behavior/HomeRoleBehavior.java
+@@ -100,6 +100,11 @@ public class HomeRoleBehavior implements RoleBehavior {
+                     context)) {
+                 continue;
+             }
++            // Do not let Nubia GameSpace steal or tiebreak the default HOME role.
++            if (resolveInfosSize > 1
++                    && "cn.nubia.gamelauncher".equals(resolveInfo.activityInfo.packageName)) {
++                continue;
++            }
+             if (resolveInfo.priority > priority) {
+                 packageName = resolveInfo.activityInfo.packageName;
+                 priority = resolveInfo.priority;

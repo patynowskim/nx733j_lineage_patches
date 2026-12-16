@@ -1,0 +1,240 @@
+diff --git a/lineage/lib/main/java/org/lineageos/platform/internal/LineageHardwareService.java b/lineage/lib/main/java/org/lineageos/platform/internal/LineageHardwareService.java
+index 13648074..d608552c 100644
+--- a/lineage/lib/main/java/org/lineageos/platform/internal/LineageHardwareService.java
++++ b/lineage/lib/main/java/org/lineageos/platform/internal/LineageHardwareService.java
+@@ -38,6 +38,11 @@ public class LineageHardwareService extends LineageSystemService {
+ 
+         public int[] getDisplayColorCalibration();
+         public boolean setDisplayColorCalibration(int[] rgb);
++
++        public float[] getPictureAdjustmentRanges();
++        public float[] getPictureAdjustment();
++        public float[] getDefaultPictureAdjustment();
++        public boolean setPictureAdjustment(float[] hsic);
+     }
+ 
+     private class LegacyLineageHardware implements LineageHardwareInterface {
+@@ -65,12 +70,14 @@ public class LineageHardwareService extends LineageSystemService {
+         };
+ 
+         private final int LEVEL_COLOR_MATRIX_CALIB = LEVEL_COLOR_MATRIX_NIGHT_DISPLAY + 1;
++        private final int LEVEL_COLOR_MATRIX_PA = LEVEL_COLOR_MATRIX_NIGHT_DISPLAY + 2;
+         private final int LEVEL_COLOR_MATRIX_READING = LEVEL_COLOR_MATRIX_GRAYSCALE + 1;
+ 
+         private boolean mAcceleratedTransform;
+         private DisplayTransformManager mDTMService;
+ 
+         private int[] mCurColors = { MAX, MAX, MAX };
++        private float[] mCurPa = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+         private boolean mReadingEnhancementEnabled;
+ 
+         private int mSupportedFeatures = 0;
+@@ -80,6 +87,7 @@ public class LineageHardwareService extends LineageSystemService {
+             if (mAcceleratedTransform) {
+                 mDTMService = LocalServices.getService(DisplayTransformManager.class);
+                 mSupportedFeatures |= LineageHardwareManager.FEATURE_DISPLAY_COLOR_CALIBRATION;
++                mSupportedFeatures |= LineageHardwareManager.FEATURE_PICTURE_ADJUSTMENT;
+                 mSupportedFeatures |= LineageHardwareManager.FEATURE_READING_ENHANCEMENT;
+             }
+         }
+@@ -155,6 +163,86 @@ public class LineageHardwareService extends LineageSystemService {
+             return false;
+         }
+ 
++        public float[] getPictureAdjustmentRanges() {
++            if (!mAcceleratedTransform) {
++                return null;
++            }
++            return new float[] {
++                -180.0f, 180.0f,
++                -1.0f, 1.0f,
++                -1.0f, 1.0f,
++                -1.0f, 1.0f
++            };
++        }
++
++        public float[] getPictureAdjustment() {
++            return mAcceleratedTransform ? java.util.Arrays.copyOf(mCurPa, mCurPa.length) : null;
++        }
++
++        public float[] getDefaultPictureAdjustment() {
++            return mAcceleratedTransform ? new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f } : null;
++        }
++
++        private float[] hsicToMatrix(float[] hsic) {
++            float hue = Math.max(-180.0f, Math.min(180.0f, hsic[0]));
++            float sat = Math.max(-1.0f, Math.min(1.0f, hsic[1]));
++            float inten = Math.max(-1.0f, Math.min(1.0f, hsic[2]));
++            float cont = Math.max(-1.0f, Math.min(1.0f, hsic[3]));
++            if (Math.abs(hue) < 0.5f && Math.abs(sat) < 1e-3f
++                    && Math.abs(inten) < 1e-3f && Math.abs(cont) < 1e-3f) {
++                return null;
++            }
++            float satScale = 1.0f + (sat >= 0.0f ? 0.85f * sat : sat);
++            float invSat = 1.0f - satScale;
++            float luR = 0.213f, luG = 0.715f, luB = 0.072f;
++            float[][] sMat = {
++                { invSat * luR + satScale, invSat * luG, invSat * luB },
++                { invSat * luR, invSat * luG + satScale, invSat * luB },
++                { invSat * luR, invSat * luG, invSat * luB + satScale }
++            };
++            double rad = Math.toRadians(hue);
++            float c = (float) Math.cos(rad);
++            float s = (float) Math.sin(rad);
++            float[][] hMat = {
++                { 0.213f + 0.787f * c - 0.213f * s, 0.715f - 0.715f * c - 0.715f * s,
++                        0.072f - 0.072f * c + 0.928f * s },
++                { 0.213f - 0.213f * c + 0.143f * s, 0.715f + 0.285f * c + 0.140f * s,
++                        0.072f - 0.072f * c - 0.283f * s },
++                { 0.213f - 0.213f * c - 0.787f * s, 0.715f - 0.715f * c + 0.715f * s,
++                        0.072f + 0.928f * c + 0.072f * s }
++            };
++            float intenGain = 1.0f + 0.30f * inten;
++            float conScale = 1.0f + 0.45f * cont;
++            float gain = intenGain * conScale;
++            float off = 0.5f * (1.0f - conScale);
++            float[] out = new float[16];
++            for (int r = 0; r < 3; r++) {
++                for (int col = 0; col < 3; col++) {
++                    float sum = 0.0f;
++                    for (int k = 0; k < 3; k++) {
++                        sum += hMat[r][k] * sMat[k][col];
++                    }
++                    out[col * 4 + r] = sum * gain;
++                }
++            }
++            out[12] = off;
++            out[13] = off;
++            out[14] = off;
++            out[15] = 1.0f;
++            return out;
++        }
++
++        public boolean setPictureAdjustment(float[] hsic) {
++            if (!mAcceleratedTransform || hsic == null || hsic.length < 4) {
++                return false;
++            }
++            mCurPa = new float[] {
++                hsic[0], hsic[1], hsic[2], hsic[3], hsic.length > 4 ? hsic[4] : 0.0f
++            };
++            mDTMService.setColorMatrix(LEVEL_COLOR_MATRIX_PA, hsicToMatrix(mCurPa));
++            return true;
++        }
++
+     }
+ 
+     private LineageHardwareInterface getImpl(Context context) {
+@@ -247,6 +335,46 @@ public class LineageHardwareService extends LineageSystemService {
+             }
+             return mLineageHwImpl.setDisplayColorCalibration(rgb);
+         }
++
++        @Override
++        public float[] getPictureAdjustmentRanges() {
++            mContext.enforceCallingOrSelfPermission(
++                    lineageos.platform.Manifest.permission.HARDWARE_ABSTRACTION_ACCESS, null);
++            if (!isSupported(LineageHardwareManager.FEATURE_PICTURE_ADJUSTMENT)) {
++                return null;
++            }
++            return mLineageHwImpl.getPictureAdjustmentRanges();
++        }
++
++        @Override
++        public float[] getPictureAdjustment() {
++            mContext.enforceCallingOrSelfPermission(
++                    lineageos.platform.Manifest.permission.HARDWARE_ABSTRACTION_ACCESS, null);
++            if (!isSupported(LineageHardwareManager.FEATURE_PICTURE_ADJUSTMENT)) {
++                return null;
++            }
++            return mLineageHwImpl.getPictureAdjustment();
++        }
++
++        @Override
++        public float[] getDefaultPictureAdjustment() {
++            mContext.enforceCallingOrSelfPermission(
++                    lineageos.platform.Manifest.permission.HARDWARE_ABSTRACTION_ACCESS, null);
++            if (!isSupported(LineageHardwareManager.FEATURE_PICTURE_ADJUSTMENT)) {
++                return null;
++            }
++            return mLineageHwImpl.getDefaultPictureAdjustment();
++        }
++
++        @Override
++        public boolean setPictureAdjustment(float[] hsic) {
++            mContext.enforceCallingOrSelfPermission(
++                    lineageos.platform.Manifest.permission.HARDWARE_ABSTRACTION_ACCESS, null);
++            if (!isSupported(LineageHardwareManager.FEATURE_PICTURE_ADJUSTMENT)) {
++                return false;
++            }
++            return mLineageHwImpl.setPictureAdjustment(hsic);
++        }
+     };
+ 
+ }
+diff --git a/sdk/src/java/lineageos/hardware/ILineageHardwareService.aidl b/sdk/src/java/lineageos/hardware/ILineageHardwareService.aidl
+index 4adceaef..7ae0a54c 100644
+--- a/sdk/src/java/lineageos/hardware/ILineageHardwareService.aidl
++++ b/sdk/src/java/lineageos/hardware/ILineageHardwareService.aidl
+@@ -15,4 +15,9 @@ interface ILineageHardwareService {
+ 
+     int[] getDisplayColorCalibration();
+     boolean setDisplayColorCalibration(in int[] rgb);
++
++    float[] getPictureAdjustmentRanges();
++    float[] getPictureAdjustment();
++    float[] getDefaultPictureAdjustment();
++    boolean setPictureAdjustment(in float[] hsic);
+ }
+diff --git a/sdk/src/java/lineageos/hardware/LineageHardwareManager.java b/sdk/src/java/lineageos/hardware/LineageHardwareManager.java
+index 9e1c8949..88d0f573 100644
+--- a/sdk/src/java/lineageos/hardware/LineageHardwareManager.java
++++ b/sdk/src/java/lineageos/hardware/LineageHardwareManager.java
+@@ -722,6 +722,11 @@ public final class LineageHardwareManager {
+                 IPictureAdjustment pictureAdjustment = IPictureAdjustment.Stub.asInterface(
+                         mAIDLMap.get(FEATURE_PICTURE_ADJUSTMENT));
+                 return AIDLHelper.fromAIDLHSIC(pictureAdjustment.getPictureAdjustment());
++            } else if (checkService()) {
++                float[] raw = sService.getPictureAdjustment();
++                if (raw != null && raw.length >= 4) {
++                    return HSIC.fromFloatArray(raw);
++                }
+             }
+         } catch (RemoteException e) {
+         }
+@@ -739,6 +744,11 @@ public final class LineageHardwareManager {
+                 IPictureAdjustment pictureAdjustment = IPictureAdjustment.Stub.asInterface(
+                         mAIDLMap.get(FEATURE_PICTURE_ADJUSTMENT));
+                 return AIDLHelper.fromAIDLHSIC(pictureAdjustment.getDefaultPictureAdjustment());
++            } else if (checkService()) {
++                float[] raw = sService.getDefaultPictureAdjustment();
++                if (raw != null && raw.length >= 4) {
++                    return HSIC.fromFloatArray(raw);
++                }
+             }
+         } catch (RemoteException e) {
+         }
+@@ -758,6 +768,8 @@ public final class LineageHardwareManager {
+                         mAIDLMap.get(FEATURE_PICTURE_ADJUSTMENT));
+                 pictureAdjustment.setPictureAdjustment(AIDLHelper.toAIDLHSIC(hsic));
+                 return true;
++            } else if (checkService() && hsic != null) {
++                return sService.setPictureAdjustment(hsic.toFloatArray());
+             }
+         } catch (RemoteException e) {
+         }
+@@ -780,6 +792,15 @@ public final class LineageHardwareManager {
+                         AIDLHelper.fromAIDLRange(pictureAdjustment.getIntensityRange()),
+                         AIDLHelper.fromAIDLRange(pictureAdjustment.getContrastRange()),
+                         AIDLHelper.fromAIDLRange(pictureAdjustment.getSaturationThresholdRange()));
++            } else if (checkService()) {
++                float[] r = sService.getPictureAdjustmentRanges();
++                if (r != null && r.length >= 8) {
++                    return Arrays.asList(
++                            Range.create(r[0], r[1]),
++                            Range.create(r[2], r[3]),
++                            Range.create(r[4], r[5]),
++                            Range.create(r[6], r[7]));
++                }
+             }
+         } catch (RemoteException e) {
+         }

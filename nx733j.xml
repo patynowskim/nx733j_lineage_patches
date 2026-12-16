@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="gh-patynowskim" fetch="https://github.com/patynowskim/" />
+
+  <project path="device/nubia/nx733j"
+           name="android_device_nubia_nx733j"
+           remote="gh-patynowskim"
+           revision="lineage-23.2" />
+
+  <project path="vendor/nubia/nx733j"
+           name="proprietary_vendor_nubia_nx733j"
+           remote="gh-patynowskim"
+           revision="lineage-23.2" />
+
+  <project path="vendor/gapps"
+           name="MindTheGapps/vendor_gapps"
+           remote="github"
+           revision="baklava" />
+</manifest>
