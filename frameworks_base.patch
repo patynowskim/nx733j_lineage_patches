@@ -1,5 +1,19 @@
+diff --git a/core/java/Android.bp b/core/java/Android.bp
+index aef8f8cc1cf3..5797fee0536c 100644
+--- a/core/java/Android.bp
++++ b/core/java/Android.bp
+@@ -39,6 +39,9 @@ filegroup {
+         "android/os/*MessageQueue/**/*.java",
+         "android/os/DeliQueue/**/*.java",
+         "android/os/IProcessInfoService.aidl",
++        "android/service/wallpaper/IWallpaperConnection.aidl",
++        "android/service/wallpaper/IWallpaperService.aidl",
++        "android/view/IWindowManager.aidl",
+         "android/os/profiling/anomaly/mock/*.java",
+         "android/ranging/**/*.java",
+         "android/npumanager/mock/**/*.java",
 diff --git a/core/java/android/app/Instrumentation.java b/core/java/android/app/Instrumentation.java
-index 9938a19b498a..c512c943affe 100644
+index 7402ca5cfa10..bd278abfe8a3 100644
 --- a/core/java/android/app/Instrumentation.java
 +++ b/core/java/android/app/Instrumentation.java
 @@ -69,6 +69,8 @@ import android.view.ViewConfiguration;
@@ -11,7 +25,7 @@ index 9938a19b498a..c512c943affe 100644
  import com.android.internal.content.ReferrerIntent;
  
  import java.io.File;
-@@ -1359,6 +1361,7 @@ public class Instrumentation {
+@@ -1361,6 +1363,7 @@ public class Instrumentation {
          Application app = getFactory(context.getPackageName())
                  .instantiateApplication(cl, className);
          app.attach(context);
@@ -19,7 +33,7 @@ index 9938a19b498a..c512c943affe 100644
          return app;
      }
      
-@@ -1377,6 +1380,7 @@ public class Instrumentation {
+@@ -1379,6 +1382,7 @@ public class Instrumentation {
              ClassNotFoundException {
          Application app = (Application)clazz.newInstance();
          app.attach(context);
@@ -27,162 +41,82 @@ index 9938a19b498a..c512c943affe 100644
          return app;
      }
  
-diff --git a/core/java/android/hardware/input/InputManager.java b/core/java/android/hardware/input/InputManager.java
-index 6b22e4e4de93..482175a5e529 100644
---- a/core/java/android/hardware/input/InputManager.java
-+++ b/core/java/android/hardware/input/InputManager.java
-@@ -326,6 +326,14 @@ public final class InputManager {
-      */
-     public static final int SWITCH_STATE_ON = 1;
+diff --git a/core/java/android/window/DesktopExperienceFlags.java b/core/java/android/window/DesktopExperienceFlags.java
+index 1f5d3b8aa378..b83426b99673 100644
+--- a/core/java/android/window/DesktopExperienceFlags.java
++++ b/core/java/android/window/DesktopExperienceFlags.java
+@@ -141,7 +141,34 @@ public enum DesktopExperienceFlags {
+             com.android.graphics.flags.Flags::useResourcesFromContextToCreateDrawableIcons,
+             true,
+             com.android.graphics.flags.Flags
+-                    .FLAG_USE_RESOURCES_FROM_CONTEXT_TO_CREATE_DRAWABLE_ICONS)
++                    .FLAG_USE_RESOURCES_FROM_CONTEXT_TO_CREATE_DRAWABLE_ICONS),
++    // Compatibility shims for Android 16 prebuilt Pixel Launcher / WallpaperPicker
++    ENABLE_DESKTOP_APP_LAUNCH_BUGFIX(() -> true, true,
++            "com.android.window.flags.enable_desktop_app_launch_bugfix"),
++    ENABLE_DESKTOP_FIRST_FULLSCREEN_REFOCUS_BUGFIX(() -> true, false,
++            "com.android.window.flags.enable_desktop_first_fullscreen_refocus_bugfix"),
++    ENABLE_DESKTOP_SPLITSCREEN_TRANSITION_BUGFIX(() -> true, false,
++            "com.android.window.flags.enable_desktop_splitscreen_transition_bugfix"),
++    ENABLE_DESKTOP_WINDOWING_PIP(() -> true, true,
++            "com.android.window.flags.enable_desktop_windowing_pip"),
++    ENABLE_FREEFORM_DISPLAY_LAUNCH_PARAMS(() -> true, true,
++            "com.android.window.flags.enable_freeform_display_launch_params"),
++    ENABLE_LAUNCHER_HANDLE_GO_HOME_KEYBOARD_SHORTCUT(() -> true, false,
++            "com.android.window.flags.enable_launcher_handle_go_home_keyboard_shortcut"),
++    ENABLE_MULTIPLE_DESKTOPS_BACKEND(() -> true, true,
++            "com.android.window.flags.enable_multiple_desktops_backend"),
++    ENABLE_MULTIPLE_DESKTOPS_FRONTEND(() -> true, true,
++            "com.android.window.flags.enable_multiple_desktops_frontend"),
++    ENABLE_PINNING_APP_WITH_CONTEXT_MENU(() -> true, true,
++            "com.android.window.flags.enable_pinning_app_with_context_menu"),
++    ENABLE_REJECT_HOME_TRANSITION(() -> true, true,
++            "com.android.window.flags.enable_reject_home_transition"),
++    ENABLE_TASKBAR_RECENT_TASKS_THROTTLE_BUGFIX(() -> true, true,
++            "com.android.window.flags.enable_taskbar_recent_tasks_throttle_bugfix"),
++    ENABLE_TASKBAR_RUNNING_TASKS_IN_SPLITSCREEN_SELECT_BUGFIX(() -> true, false,
++            "com.android.window.flags.taskbar_running_tasks_in_splitscreen_select"),
++    ENTER_DESKTOP_BY_DEFAULT_ON_FREEFORM_DISPLAYS(() -> true, true,
++            "com.android.window.flags.enter_desktop_by_default_on_freeform_displays")
+     // go/keep-sorted end
+     ;
  
-+    /**
-+     * Compatibility shim for ported stock ZTE apps that still call the removed static accessor.
-+     * @hide
-+     */
-+    public static InputManager getInstance() {
-+        return android.app.ActivityThread.currentApplication().getSystemService(InputManager.class);
-+    }
-+
-     private final InputManagerGlobal mGlobal;
-     private final Context mContext;
+diff --git a/core/java/android/window/DesktopModeFlags.java b/core/java/android/window/DesktopModeFlags.java
+index d73466e88a5e..ed19756228c1 100644
+--- a/core/java/android/window/DesktopModeFlags.java
++++ b/core/java/android/window/DesktopModeFlags.java
+@@ -60,6 +60,15 @@ public enum DesktopModeFlags {
+     ENABLE_RESIZING_METRICS(Flags::enableResizingMetrics, true),
+     ENABLE_TASKBAR_OVERFLOW(Flags::enableTaskbarOverflow, false),
+     ENABLE_TASK_STACK_OBSERVER_IN_SHELL(Flags::enableTaskStackObserverInShell, true),
++    // Compatibility shims for Android 16 prebuilt Pixel Launcher / WallpaperPicker
++    ENABLE_DESKTOP_APP_LAUNCH_ALTTAB_TRANSITIONS_BUGFIX(() -> true, true),
++    ENABLE_DESKTOP_APP_LAUNCH_TRANSITIONS_BUGFIX(() -> true, true),
++    ENABLE_DESKTOP_TRAMPOLINE_CLOSE_ANIMATION_BUGFIX(() -> true, true),
++    ENABLE_DESKTOP_WINDOWING_EXIT_BY_MINIMIZE_TRANSITION_BUGFIX(() -> true, true),
++    ENABLE_DESKTOP_WINDOWING_QUICK_SWITCH(() -> true, true),
++    ENABLE_DESKTOP_WINDOWING_TASKBAR_RUNNING_APPS(() -> true, true),
++    ENABLE_QUICKSWITCH_DESKTOP_SPLIT_BUGFIX(() -> true, true),
++    ENABLE_START_LAUNCH_TRANSITION_FROM_TASKBAR_BUGFIX(() -> true, true),
+     // go/keep-sorted end
+     ;
  
-diff --git a/core/java/com/zte/feature/Feature.java b/core/java/com/zte/feature/Feature.java
-new file mode 100644
-index 000000000000..95439ecd4954
---- /dev/null
-+++ b/core/java/com/zte/feature/Feature.java
-@@ -0,0 +1,72 @@
-+/*
-+ * Compatibility shim for the ZTE/Nubia "Feature" framework class that the ported
-+ * stock ZTE apps expect on the boot classpath. Re-implemented from the stock
-+ * semantics: every lookup reads the vendor property "ro.vendor.feature.<lowercase key>".
-+ */
-+package com.zte.feature;
-+
-+import android.os.Bundle;
-+import android.os.SystemProperties;
-+
-+import java.io.PrintWriter;
-+import java.util.Locale;
-+import java.util.Map;
-+import java.util.TreeMap;
-+
-+/** @hide */
-+public class Feature {
-+    private static final String PREFIX = "ro.vendor.feature.";
-+    public static final String UNKNOWN = "unknown";
-+    public static final String TESTJAVAFEATURE = get("testjavafeature");
-+    public static final int ZygotePid = -1;
-+
-+    private static String key(String feature) {
-+        return PREFIX + feature.toLowerCase(Locale.ENGLISH);
-+    }
-+
-+    public static String get(String feature) {
-+        return SystemProperties.get(key(feature), "");
-+    }
-+
-+    public static String get(String feature, String def) {
-+        return SystemProperties.get(key(feature), def);
-+    }
-+
-+    public static boolean getBoolean(String feature, boolean def) {
-+        return SystemProperties.getBoolean(key(feature), def);
-+    }
-+
-+    public static int getInt(String feature, int def) {
-+        return SystemProperties.getInt(key(feature), def);
-+    }
-+
-+    public static long getLong(String feature, long def) {
-+        return SystemProperties.getLong(key(feature), def);
-+    }
-+
-+    public static boolean getCtsRunningStatus() {
-+        return SystemProperties.getBoolean("persist.sys.stc", false);
-+    }
-+
-+    public static void setCtsRunningStatus(boolean status) {
-+        SystemProperties.set("persist.sys.stc", String.valueOf(status));
-+    }
-+
-+    public static int getZygotPid() {
-+        return -1;
-+    }
-+
-+    public static Map<String, Bundle> getAllCachedFeatures() {
-+        return new TreeMap<>();
-+    }
-+
-+    public static Bundle getSingleCachedFeature(Bundle params) {
-+        return null;
-+    }
-+
-+    public static void preCacheFeatures(Map<String, Bundle> features) {
-+    }
-+
-+    public static void dump(PrintWriter pw) {
-+    }
-+}
 diff --git a/data/etc/com.android.systemui.xml b/data/etc/com.android.systemui.xml
-index b632df559ff8..1598b2b63fba 100644
+index eb873efb1d2f..943f77196f0f 100644
 --- a/data/etc/com.android.systemui.xml
 +++ b/data/etc/com.android.systemui.xml
-@@ -98,5 +98,6 @@
+@@ -102,5 +102,6 @@
          <permission name="android.permission.OVERRIDE_SYSTEM_KEY_BEHAVIOR_IN_FOCUSED_WINDOW"/>
          <permission name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE" />
          <permission name="android.permission.SET_UNRESTRICTED_GESTURE_EXCLUSION" />
 +        <permission name="android.permission.ACCESS_CONTEXTUAL_SEARCH" />
      </privapp-permissions>
  </permissions>
-diff --git a/media/java/android/media/audiofx/DtsAudio.java b/media/java/android/media/audiofx/DtsAudio.java
-new file mode 100644
-index 000000000000..f47b3de8191b
---- /dev/null
-+++ b/media/java/android/media/audiofx/DtsAudio.java
-@@ -0,0 +1,37 @@
-+/*
-+ * Compatibility shim: ZTE/Nubia DTS:X Ultra (com.dts.dtsxultra) reflects on
-+ * android.media.audiofx.DtsAudio, a thin public wrapper over AudioEffect that exists in the
-+ * stock framework. Same API surface as stock.
-+ */
-+package android.media.audiofx;
-+
-+import java.util.UUID;
-+
-+/** @hide */
-+public class DtsAudio extends AudioEffect {
-+    public DtsAudio(UUID type, UUID uuid, int priority, int audioSession)
-+            throws IllegalStateException, IllegalArgumentException,
-+            UnsupportedOperationException, RuntimeException {
-+        super(type, uuid, priority, audioSession);
-+    }
-+
-+    @Override
-+    public boolean getEnabled() throws IllegalStateException {
-+        return super.getEnabled();
-+    }
-+
-+    @Override
-+    public int getParameter(byte[] param, byte[] value) throws IllegalStateException {
-+        return super.getParameter(param, value);
-+    }
-+
-+    @Override
-+    public int setEnabled(boolean enabled) throws IllegalStateException {
-+        return super.setEnabled(enabled);
-+    }
-+
-+    @Override
-+    public int setParameter(byte[] param, byte[] value) throws IllegalStateException {
-+        return super.setParameter(param, value);
-+    }
-+}
 diff --git a/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java b/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java
-index bed2d2080bcb..05b2b6ae69dc 100644
+index 1496e468ca6d..284fbeb5d1f9 100644
 --- a/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java
 +++ b/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java
-@@ -341,6 +341,12 @@ public class TileUtils {
+@@ -349,6 +349,12 @@ public class TileUtils {
                  continue;
              }
              final ActivityInfo activityInfo = resolved.activityInfo;
@@ -195,1102 +129,6 @@ index bed2d2080bcb..05b2b6ae69dc 100644
              final Bundle metaData = activityInfo.metaData;
              loadTile(user, addedCache, defaultCategory, outTiles, intent, metaData, activityInfo);
          }
-diff --git a/services/core/java/com/android/server/NubiaActivityEventsService.java b/services/core/java/com/android/server/NubiaActivityEventsService.java
-new file mode 100644
-index 000000000000..cd8ff6f3ea5c
---- /dev/null
-+++ b/services/core/java/com/android/server/NubiaActivityEventsService.java
-@@ -0,0 +1,411 @@
-+/*
-+ * Compatibility implementation of ZTE/Nubia's "activityevent" binder service
-+ * (com.zte.activityevent.IActivityEventsServer) inside system_server. Uses TaskStackListener
-+ * to notify registered Nubia/GameSpace clients about foreground activity/task changes.
-+ */
-+package com.android.server;
-+
-+import android.app.ActivityManager;
-+import android.app.ActivityTaskManager;
-+import android.app.IActivityTaskManager;
-+import android.app.TaskStackListener;
-+import android.content.ComponentName;
-+import android.content.Context;
-+import android.content.pm.PackageInfo;
-+import android.content.pm.PackageManager;
-+import android.database.Cursor;
-+import android.net.Uri;
-+import android.os.Binder;
-+import android.os.Bundle;
-+import android.os.Handler;
-+import android.os.IBinder;
-+import android.os.Parcel;
-+import android.os.RemoteException;
-+import android.util.Slog;
-+import android.view.Display;
-+
-+import com.android.internal.os.BackgroundThread;
-+
-+import java.util.ArrayList;
-+import java.util.HashMap;
-+import java.util.Iterator;
-+import java.util.List;
-+import java.util.Map;
-+
-+final class NubiaActivityEventsService extends Binder {
-+    private static final String TAG = "NubiaActivityEvents";
-+    private static final String DESCRIPTOR = "com.zte.activityevent.IActivityEventsServer";
-+    private static final String CB_DESCRIPTOR = "com.zte.activityevent.IActivityEventsCallback";
-+    private static final String CB_NUBIA_DESCRIPTOR =
-+            "com.zte.activityevent.IActivityEventsCallbackNubia";
-+    private static final String CB_INNER_DESCRIPTOR =
-+            "com.zte.activityevent.IActivityInnerListenerCallback";
-+    private static final Uri GAME_ADD_URI =
-+            Uri.parse("content://cn.nubia.gamelauncher.db.AppAddProvider/appadd?notify=false");
-+
-+    private static final int EVENT_RESUME_ACTIVITY = 1;
-+    private static final int EVENT_COMPLETE_RESUME = 128;
-+    private static final int EVENT_MOVE_TASK_TO_FRONT = 256;
-+    private static final int EVENT_TOP_RESUMED_GAINED = 4096;
-+    private static final int EVENT_TASK_REMOVED = 16384;
-+    private static final int FOREGROUND_MASK =
-+            EVENT_RESUME_ACTIVITY | EVENT_COMPLETE_RESUME
-+                    | EVENT_MOVE_TASK_TO_FRONT | EVENT_TOP_RESUMED_GAINED;
-+
-+    private static final int TX_ADD_INNER_CB = FIRST_CALL_TRANSACTION;         // 1
-+    private static final int TX_ADD_CB = FIRST_CALL_TRANSACTION + 1;           // 2
-+    private static final int TX_ADD_NUBIA_CB = FIRST_CALL_TRANSACTION + 2;     // 3
-+    private static final int TX_DEL_CB = FIRST_CALL_TRANSACTION + 3;           // 4
-+    private static final int TX_DEL_INNER_CB = FIRST_CALL_TRANSACTION + 4;     // 5
-+    private static final int TX_DEL_NUBIA_CB = FIRST_CALL_TRANSACTION + 5;     // 6
-+    private static final int TX_COLLECT = FIRST_CALL_TRANSACTION + 6;          // 7
-+    private static final int TX_VISIBLE_PKGS = FIRST_CALL_TRANSACTION + 7;     // 8
-+    private static final int TX_FIRST_INSTALL = FIRST_CALL_TRANSACTION + 8;    // 9
-+    private static final int TX_HAS_GAME_FG = FIRST_CALL_TRANSACTION + 9;      // 10
-+
-+    private static final class CallbackEntry {
-+        final IBinder binder;
-+        final int mask;
-+        final DeathRecipient death;
-+
-+        CallbackEntry(IBinder binder, int mask, DeathRecipient death) {
-+            this.binder = binder;
-+            this.mask = mask;
-+            this.death = death;
-+        }
-+    }
-+
-+    private final Context mContext;
-+    private final Handler mBgHandler = BackgroundThread.getHandler();
-+    private final Object mLock = new Object();
-+    private final Map<String, CallbackEntry> mCallbacks = new HashMap<>();
-+    private final Map<String, CallbackEntry> mNubiaCallbacks = new HashMap<>();
-+    private final Map<String, CallbackEntry> mInnerCallbacks = new HashMap<>();
-+    private final Map<Integer, String> mTaskPackages = new HashMap<>();
-+
-+    private String mTopPkg = "";
-+    private String mTopCls = "";
-+    private int mTopTaskId = -1;
-+
-+    NubiaActivityEventsService(Context context) {
-+        mContext = context;
-+        attachInterface(null, DESCRIPTOR);
-+    }
-+
-+    void onBootCompleted() {
-+        try {
-+            IActivityTaskManager atm = ActivityTaskManager.getService();
-+            atm.registerTaskStackListener(new TaskStackListener() {
-+                @Override
-+                public void onTaskMovedToFront(ActivityManager.RunningTaskInfo taskInfo) {
-+                    mBgHandler.post(() -> handleTopTask(taskInfo));
-+                }
-+
-+                @Override
-+                public void onTaskStackChanged() {
-+                    mBgHandler.post(() -> pollTopTask());
-+                }
-+
-+                @Override
-+                public void onTaskRemoved(int taskId) {
-+                    mBgHandler.post(() -> handleTaskRemoved(taskId));
-+                }
-+            });
-+            mBgHandler.post(this::pollTopTask);
-+        } catch (RemoteException e) {
-+            Slog.w(TAG, "Failed to register TaskStackListener", e);
-+        }
-+    }
-+
-+    @Override
-+    protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
-+            throws RemoteException {
-+        if (code == INTERFACE_TRANSACTION) {
-+            reply.writeString(DESCRIPTOR);
-+            return true;
-+        }
-+        switch (code) {
-+            case TX_ADD_INNER_CB:
-+                return handleAdd(data, reply, mInnerCallbacks);
-+            case TX_ADD_CB:
-+                return handleAdd(data, reply, mCallbacks);
-+            case TX_ADD_NUBIA_CB:
-+                return handleAdd(data, reply, mNubiaCallbacks);
-+            case TX_DEL_CB:
-+                return handleDel(data, reply, mCallbacks);
-+            case TX_DEL_INNER_CB:
-+                return handleDel(data, reply, mInnerCallbacks);
-+            case TX_DEL_NUBIA_CB:
-+                return handleDel(data, reply, mNubiaCallbacks);
-+            case TX_COLLECT: {
-+                data.enforceInterface(DESCRIPTOR);
-+                int eventType = data.readInt();
-+                String pkg = data.readString();
-+                String cls = data.readString();
-+                String winTitle = data.readString();
-+                int uid = data.readInt();
-+                int pid = data.readInt();
-+                int taskId = data.readInt();
-+                data.readString(); // customList
-+                dispatchEvent(eventType, pkg, cls, winTitle, uid, pid, taskId);
-+                reply.writeNoException();
-+                return true;
-+            }
-+            case TX_VISIBLE_PKGS: {
-+                data.enforceInterface(DESCRIPTOR);
-+                List<Bundle> list = getVisiblePackageDates();
-+                reply.writeNoException();
-+                reply.writeTypedList(list,
-+                        android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE);
-+                return true;
-+            }
-+            case TX_FIRST_INSTALL: {
-+                data.enforceInterface(DESCRIPTOR);
-+                String pkg = data.readString();
-+                long ts = getFirstInstallTime(pkg);
-+                reply.writeNoException();
-+                reply.writeLong(ts);
-+                return true;
-+            }
-+            case TX_HAS_GAME_FG: {
-+                data.enforceInterface(DESCRIPTOR);
-+                boolean hasGame = hasGameAppForeground();
-+                reply.writeNoException();
-+                reply.writeBoolean(hasGame);
-+                return true;
-+            }
-+            default:
-+                return super.onTransact(code, data, reply, flags);
-+        }
-+    }
-+
-+    private boolean handleAdd(Parcel data, Parcel reply, Map<String, CallbackEntry> map) {
-+        data.enforceInterface(DESCRIPTOR);
-+        String pkg = data.readString();
-+        IBinder cb = data.readStrongBinder();
-+        int mask = data.readInt();
-+        boolean ok = false;
-+        if (pkg != null && cb != null) {
-+            DeathRecipient death = () -> removeByBinder(map, pkg, cb);
-+            try {
-+                cb.linkToDeath(death, 0);
-+                synchronized (mLock) {
-+                    CallbackEntry prev = map.put(pkg, new CallbackEntry(cb, mask, death));
-+                    if (prev != null) prev.binder.unlinkToDeath(prev.death, 0);
-+                }
-+                ok = true;
-+            } catch (RemoteException e) {
-+                Slog.w(TAG, "Callback already dead for " + pkg);
-+            }
-+        }
-+        reply.writeNoException();
-+        reply.writeBoolean(ok);
-+        return true;
-+    }
-+
-+    private boolean handleDel(Parcel data, Parcel reply, Map<String, CallbackEntry> map) {
-+        data.enforceInterface(DESCRIPTOR);
-+        String pkg = data.readString();
-+        boolean removed = false;
-+        if (pkg != null) {
-+            synchronized (mLock) {
-+                CallbackEntry prev = map.remove(pkg);
-+                if (prev != null) {
-+                    prev.binder.unlinkToDeath(prev.death, 0);
-+                    removed = true;
-+                }
-+            }
-+        }
-+        reply.writeNoException();
-+        reply.writeBoolean(removed);
-+        return true;
-+    }
-+
-+    private void removeByBinder(Map<String, CallbackEntry> map, String pkg, IBinder cb) {
-+        synchronized (mLock) {
-+            CallbackEntry cur = map.get(pkg);
-+            if (cur != null && cur.binder == cb) {
-+                map.remove(pkg);
-+            }
-+        }
-+    }
-+
-+    private void pollTopTask() {
-+        try {
-+            List<ActivityManager.RunningTaskInfo> tasks = ActivityTaskManager.getService()
-+                    .getTasks(1, false, false, Display.DEFAULT_DISPLAY);
-+            if (tasks != null && !tasks.isEmpty()) {
-+                handleTopTask(tasks.get(0));
-+            }
-+        } catch (RemoteException e) {
-+            Slog.w(TAG, "getTasks failed", e);
-+        }
-+    }
-+
-+    private void handleTopTask(ActivityManager.RunningTaskInfo info) {
-+        if (info == null || info.topActivity == null) return;
-+        ComponentName top = info.topActivity;
-+        String pkg = top.getPackageName();
-+        String cls = top.getClassName();
-+        if (pkg == null) return;
-+
-+        boolean changed;
-+        synchronized (mLock) {
-+            mTaskPackages.put(info.taskId, pkg);
-+            changed = !pkg.equals(mTopPkg) || !cls.equals(mTopCls) || info.taskId != mTopTaskId;
-+            mTopPkg = pkg;
-+            mTopCls = cls;
-+            mTopTaskId = info.taskId;
-+        }
-+        if (changed) {
-+            dispatchEvent(EVENT_MOVE_TASK_TO_FRONT, pkg, cls, pkg, 0, 0, info.taskId);
-+            dispatchEvent(EVENT_RESUME_ACTIVITY, pkg, cls, pkg, 0, 0, info.taskId);
-+        }
-+    }
-+
-+    private void handleTaskRemoved(int taskId) {
-+        String pkg;
-+        synchronized (mLock) {
-+            pkg = mTaskPackages.remove(taskId);
-+        }
-+        if (pkg != null) {
-+            dispatchEvent(EVENT_TASK_REMOVED, pkg, "", pkg, 0, 0, taskId);
-+        }
-+    }
-+
-+    private void dispatchEvent(int eventType, String pkg, String cls, String winTitle,
-+            int uid, int pid, int taskId) {
-+        List<CallbackEntry> stdList;
-+        List<CallbackEntry> nubiaList;
-+        List<CallbackEntry> innerList;
-+        synchronized (mLock) {
-+            stdList = collectMatchingLocked(mCallbacks, eventType);
-+            nubiaList = collectMatchingLocked(mNubiaCallbacks, eventType);
-+            innerList = collectMatchingLocked(mInnerCallbacks, eventType);
-+        }
-+        for (CallbackEntry e : stdList) {
-+            notifyStandard(e.binder, eventType, pkg, cls, winTitle);
-+        }
-+        if ((eventType & FOREGROUND_MASK) != 0 && pkg != null) {
-+            for (CallbackEntry e : nubiaList) {
-+                notifyNubia(e.binder, pkg);
-+            }
-+        }
-+        for (CallbackEntry e : innerList) {
-+            notifyInner(e.binder, eventType, pkg, cls, winTitle, uid, pid, taskId);
-+        }
-+    }
-+
-+    private static List<CallbackEntry> collectMatchingLocked(
-+            Map<String, CallbackEntry> map, int eventType) {
-+        List<CallbackEntry> out = new ArrayList<>();
-+        Iterator<CallbackEntry> it = map.values().iterator();
-+        while (it.hasNext()) {
-+            CallbackEntry e = it.next();
-+            if (!e.binder.isBinderAlive()) {
-+                it.remove();
-+                continue;
-+            }
-+            if ((e.mask & eventType) != 0) {
-+                out.add(e);
-+            }
-+        }
-+        return out;
-+    }
-+
-+    private static void notifyStandard(IBinder cb, int eventType, String pkg, String cls,
-+            String winTitle) {
-+        Parcel data = Parcel.obtain();
-+        try {
-+            data.writeInterfaceToken(CB_DESCRIPTOR);
-+            data.writeInt(eventType);
-+            data.writeString(pkg);
-+            data.writeString(cls);
-+            data.writeString(winTitle);
-+            cb.transact(FIRST_CALL_TRANSACTION, data, null, IBinder.FLAG_ONEWAY);
-+        } catch (RemoteException ignored) {
-+        } finally {
-+            data.recycle();
-+        }
-+    }
-+
-+    private static void notifyNubia(IBinder cb, String pkg) {
-+        Parcel data = Parcel.obtain();
-+        try {
-+            data.writeInterfaceToken(CB_NUBIA_DESCRIPTOR);
-+            data.writeString(pkg);
-+            cb.transact(FIRST_CALL_TRANSACTION, data, null, IBinder.FLAG_ONEWAY);
-+        } catch (RemoteException ignored) {
-+        } finally {
-+            data.recycle();
-+        }
-+    }
-+
-+    private static void notifyInner(IBinder cb, int eventType, String pkg, String cls,
-+            String winTitle, int uid, int pid, int taskId) {
-+        Parcel data = Parcel.obtain();
-+        try {
-+            data.writeInterfaceToken(CB_INNER_DESCRIPTOR);
-+            data.writeInt(eventType);
-+            data.writeString(pkg);
-+            data.writeString(cls);
-+            data.writeString(winTitle);
-+            data.writeInt(uid);
-+            data.writeInt(pid);
-+            data.writeInt(taskId);
-+            cb.transact(FIRST_CALL_TRANSACTION, data, null, IBinder.FLAG_ONEWAY);
-+        } catch (RemoteException ignored) {
-+        } finally {
-+            data.recycle();
-+        }
-+    }
-+
-+    private List<Bundle> getVisiblePackageDates() {
-+        List<Bundle> list = new ArrayList<>(1);
-+        synchronized (mLock) {
-+            if (mTopPkg.isEmpty()) {
-+                list.add(null);
-+            } else {
-+                Bundle b = new Bundle();
-+                b.putString("packageName", mTopPkg);
-+                b.putString("topActivity", mTopCls);
-+                b.putString("reserved", "0");
-+                b.putInt("windowMode", 1);
-+                list.add(b);
-+            }
-+        }
-+        return list;
-+    }
-+
-+    private long getFirstInstallTime(String pkg) {
-+        if (pkg == null) return 0L;
-+        try {
-+            PackageInfo info = mContext.getPackageManager().getPackageInfo(pkg, 0);
-+            return info.firstInstallTime;
-+        } catch (PackageManager.NameNotFoundException e) {
-+            return 0L;
-+        }
-+    }
-+
-+    private boolean hasGameAppForeground() {
-+        String pkg;
-+        synchronized (mLock) {
-+            pkg = mTopPkg;
-+        }
-+        if (pkg.isEmpty()) return false;
-+        try (Cursor c = mContext.getContentResolver().query(
-+                GAME_ADD_URI, new String[] {"component"}, null, null, null)) {
-+            if (c == null) return false;
-+            int idx = c.getColumnIndex("component");
-+            if (idx < 0) return false;
-+            while (c.moveToNext()) {
-+                String comp = c.getString(idx);
-+                if (pkg.equals(comp) || (comp != null && comp.startsWith(pkg + "/"))) {
-+                    return true;
-+                }
-+            }
-+        } catch (Exception ignored) {
-+        }
-+        return false;
-+    }
-+}
-diff --git a/services/core/java/com/android/server/NubiaDeviceService.java b/services/core/java/com/android/server/NubiaDeviceService.java
-new file mode 100644
-index 000000000000..0b3c9611ee77
---- /dev/null
-+++ b/services/core/java/com/android/server/NubiaDeviceService.java
-@@ -0,0 +1,488 @@
-+/*
-+ * Nubia/RedMagic device features ported in a minimal form from the stock ZTE services:
-+ * turbo charging, charge separation (bypass), a charge limit and the automatic switching rules
-+ * (ZteBatteryService), and the touchscreen double-tap-to-wake node. The nodes are group "system"
-+ * writable (stock init.vendor.rc), exactly as the stock service used them from system_server.
-+ */
-+package com.android.server;
-+
-+import android.content.BroadcastReceiver;
-+import android.content.Context;
-+import android.content.Intent;
-+import android.content.IntentFilter;
-+import android.database.ContentObserver;
-+import android.os.BatteryManager;
-+import android.os.Handler;
-+import android.os.Looper;
-+import android.os.SystemProperties;
-+import android.net.wifi.WifiManager;
-+import android.provider.DeviceConfig;
-+import android.provider.Settings;
-+import android.text.TextUtils;
-+import android.util.Slog;
-+
-+import java.io.File;
-+import java.io.FileOutputStream;
-+import java.io.IOException;
-+
-+public class NubiaDeviceService extends SystemService {
-+    private static final String TAG = "NubiaDeviceService";
-+
-+    static final String KEY_TURBO = "nubia_turbo_charge";
-+    static final String KEY_SEPARATION = "nubia_charge_separation";
-+    static final String KEY_SEPARATION_AUTO_OFF = "nubia_separation_auto_off";
-+    static final String KEY_SEPARATION_AUTO_ON_LEVEL = "nubia_separation_auto_on_level";
-+    static final String KEY_CHARGE_LIMIT = "nubia_charge_limit";
-+    static final String KEY_OUTDOOR_HBM = "nubia_outdoor_hbm";
-+    static final String KEY_COLOR_GAMUT = "nubia_color_gamut";
-+    static final String KEY_FP_TOUCH = "nubia_fp_touch";
-+    static final String KEY_VIBRATOR_GAIN = "nubia_vibrator_gain";
-+
-+    private static final String BYPASS_NODE = "/sys/class/qcom-battery/battery_charging_enabled";
-+    private static final String TURBO_NODE = "/sys/class/qcom-battery/charge_mode";
-+    private static final String NODE = "/sys/class/qcom-battery/battery_charging_enabled";
-+    private static final String WAKE_NODE = "/proc/touchscreen/wake_gesture";
-+    private static final String SINGLE_AOD_NODE = "/proc/touchscreen/single_aod";
-+    private static final String SINGLE_TAP_NODE = "/proc/touchscreen/single_tap";
-+    private static final String HBM_NODE = "/proc/driver/lcd_hbm";
-+    private static final String GAMUT_NODE = "/proc/driver/lcd_color_gamut";
-+    private static final long AUTO_OFF_DELAY_MS = 5 * 60 * 1000L;
-+    private static final int LIMIT_HYSTERESIS = 3;
-+
-+    private final Context mContext;
-+    private final NubiaVendorConfigService mVendorConfig = new NubiaVendorConfigService();
-+    private final NubiaActivityEventsService mActivityEvents;
-+    private final Handler mHandler = new Handler(Looper.getMainLooper());
-+    private int mLevel = -1;
-+    private boolean mPlugged;
-+    private boolean mScreenOn = true;
-+    private boolean mLimitReached;
-+
-+    private final Runnable mAutoOff = () -> {
-+        if (getInt(KEY_SEPARATION, 0) == 1 && getInt(KEY_SEPARATION_AUTO_OFF, 0) == 1 && !mScreenOn) {
-+            Slog.i(TAG, "Screen locked for 5 min: turning charge separation off");
-+            putInt(KEY_SEPARATION, 0);
-+        }
-+    };
-+
-+    private final ContentObserver mObserver = new ContentObserver(mHandler) {
-+        @Override
-+        public void onChange(boolean selfChange) {
-+            evaluate();
-+        }
-+    };
-+
-+    private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
-+        @Override
-+        public void onReceive(Context context, Intent intent) {
-+            String action = intent.getAction();
-+            if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
-+                mLevel = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-+                mPlugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
-+            } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
-+                mScreenOn = false;
-+                // The touch controller can reset its wake gesture while suspending.
-+                if (new File(WAKE_NODE).exists()) applyWake();
-+                applyTouchAod();
-+                scheduleAutoOff();
-+            } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
-+                mScreenOn = true;
-+                mHandler.removeCallbacks(mAutoOff);
-+            }
-+            evaluate();
-+        }
-+    };
-+
-+    public NubiaDeviceService(Context context) {
-+        super(context);
-+        mContext = context;
-+        mActivityEvents = new NubiaActivityEventsService(context);
-+    }
-+
-+    @Override
-+    public void onStart() {
-+        publishBinderService("vendorconfig", mVendorConfig);
-+        publishBinderService("activityevent", mActivityEvents);
-+    }
-+
-+    @Override
-+    public void onBootPhase(int phase) {
-+        if (phase != PHASE_BOOT_COMPLETED) return;
-+        mVendorConfig.onBootCompleted();
-+        mActivityEvents.onBootCompleted();
-+        setupWifiCountry();
-+        setupDisplayNodes();
-+        setupVibratorGain();
-+        new Thread(this::applyPixelDeviceConfigs, "nx733j-pixel-cfg").start();
-+        if (new File(WAKE_NODE).exists()) {
-+            mContext.getContentResolver().registerContentObserver(
-+                    Settings.Secure.getUriFor(Settings.Secure.DOUBLE_TAP_TO_WAKE), false,
-+                    new ContentObserver(mHandler) {
-+                        @Override
-+                        public void onChange(boolean selfChange) {
-+                            applyWake();
-+                        }
-+                    });
-+            applyWake();
-+        }
-+        setupTouchAodNodes();
-+        if (!new File(NODE).exists()) {
-+            Slog.i(TAG, "No Nubia charging node, charging features idle");
-+            return;
-+        }
-+        for (String key : new String[] {KEY_TURBO, KEY_SEPARATION, KEY_SEPARATION_AUTO_OFF,
-+                KEY_SEPARATION_AUTO_ON_LEVEL, KEY_CHARGE_LIMIT}) {
-+            mContext.getContentResolver().registerContentObserver(
-+                    Settings.Global.getUriFor(key), false, mObserver);
-+        }
-+        IntentFilter filter = new IntentFilter();
-+        filter.addAction(Intent.ACTION_BATTERY_CHANGED);
-+        filter.addAction(Intent.ACTION_SCREEN_OFF);
-+        filter.addAction(Intent.ACTION_SCREEN_ON);
-+        Intent sticky = mContext.registerReceiver(mReceiver, filter, null, mHandler);
-+        if (sticky != null) {
-+            mLevel = sticky.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-+            mPlugged = sticky.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
-+        }
-+        evaluate();
-+    }
-+
-+    /**
-+     * Without a SIM the Wi-Fi stack has no country and the chip stays in the restrictive world
-+     * domain (no 5 GHz / 6 GHz hotspot). Use the time zone's region as the default; telephony and
-+     * the driver still override it when they know better.
-+     */
-+    private void setupWifiCountry() {
-+        applyWifiCountry();
-+        mContext.registerReceiver(new BroadcastReceiver() {
-+            @Override
-+            public void onReceive(Context context, Intent intent) {
-+                applyWifiCountry();
-+            }
-+        }, new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED), null, mHandler);
-+    }
-+
-+    private void applyWifiCountry() {
-+        try {
-+            String region = android.icu.util.TimeZone.getRegion(
-+                    java.util.TimeZone.getDefault().getID());
-+            if (TextUtils.isEmpty(region) || region.length() != 2 || region.equals("001")) {
-+                region = java.util.Locale.getDefault().getCountry();
-+            }
-+            WifiManager wifi = mContext.getSystemService(WifiManager.class);
-+            if (wifi != null && region != null && region.length() == 2) {
-+                wifi.setDefaultCountryCode(region);
-+                Slog.i(TAG, "Default Wi-Fi country " + region);
-+            }
-+        } catch (RuntimeException e) {
-+            Slog.w(TAG, "Cannot set default Wi-Fi country: " + e);
-+        }
-+    }
-+
-+    private void applyWake() {
-+        boolean on = Settings.Secure.getInt(mContext.getContentResolver(),
-+                Settings.Secure.DOUBLE_TAP_TO_WAKE, 0) == 1;
-+        writeNode(WAKE_NODE, on ? "1" : "0");
-+    }
-+
-+    private void setupTouchAodNodes() {
-+        if (!new File(SINGLE_AOD_NODE).exists() && !new File(SINGLE_TAP_NODE).exists()) return;
-+        ContentObserver obs = new ContentObserver(mHandler) {
-+            @Override
-+            public void onChange(boolean selfChange) {
-+                applyTouchAod();
-+            }
-+        };
-+        mContext.getContentResolver().registerContentObserver(
-+                Settings.Secure.getUriFor(Settings.Secure.DOZE_ALWAYS_ON), false, obs);
-+        mContext.getContentResolver().registerContentObserver(
-+                Settings.Secure.getUriFor(Settings.Secure.SCREEN_OFF_UNLOCK_UDFPS_ENABLED),
-+                false, obs);
-+        applyTouchAod();
-+    }
-+
-+    private void applyTouchAod() {
-+        boolean aodDef = mContext.getResources().getBoolean(
-+                com.android.internal.R.bool.config_dozeAlwaysOnEnabled);
-+        boolean fpDef = mContext.getResources().getBoolean(
-+                com.android.internal.R.bool.config_screen_off_udfps_default_on);
-+        boolean aodOn = Settings.Secure.getInt(mContext.getContentResolver(),
-+                Settings.Secure.DOZE_ALWAYS_ON, aodDef ? 1 : 0) == 1;
-+        boolean fpOffOn = Settings.Secure.getInt(mContext.getContentResolver(),
-+                Settings.Secure.SCREEN_OFF_UNLOCK_UDFPS_ENABLED, fpDef ? 1 : 0) == 1;
-+        if (new File(SINGLE_AOD_NODE).exists()) {
-+            writeNode(SINGLE_AOD_NODE, (aodOn || fpOffOn) ? "1" : "0");
-+        }
-+        if (new File(SINGLE_TAP_NODE).exists()) {
-+            writeNode(SINGLE_TAP_NODE, fpOffOn ? "1" : "0");
-+        }
-+    }
-+
-+    private void setupDisplayNodes() {
-+        if (new File(HBM_NODE).exists()) {
-+            mContext.getContentResolver().registerContentObserver(
-+                    Settings.Global.getUriFor(KEY_OUTDOOR_HBM), false,
-+                    new ContentObserver(mHandler) {
-+                        @Override
-+                        public void onChange(boolean selfChange) {
-+                            applyHbm();
-+                        }
-+                    });
-+        }
-+        if (new File(GAMUT_NODE).exists()) {
-+            mContext.getContentResolver().registerContentObserver(
-+                    Settings.Global.getUriFor(KEY_COLOR_GAMUT), false,
-+                    new ContentObserver(mHandler) {
-+                        @Override
-+                        public void onChange(boolean selfChange) {
-+                            applyGamut();
-+                        }
-+                    });
-+            applyGamut();
-+        }
-+    }
-+
-+    private void applyHbm() {
-+        // Avoid clobbering active under-display fingerprint illumination.
-+        if (getInt(KEY_FP_TOUCH, 0) == 1) return;
-+        writeNode(HBM_NODE, getInt(KEY_OUTDOOR_HBM, 0) == 1 ? "1" : "0");
-+    }
-+
-+    private void applyGamut() {
-+        writeNode(GAMUT_NODE, getInt(KEY_COLOR_GAMUT, 0) == 1 ? "1" : "0");
-+    }
-+
-+    private void setupVibratorGain() {
-+        mContext.getContentResolver().registerContentObserver(
-+                Settings.Global.getUriFor(KEY_VIBRATOR_GAIN), false,
-+                new ContentObserver(mHandler) {
-+                    @Override
-+                    public void onChange(boolean selfChange) {
-+                        applyVibratorGain();
-+                    }
-+                });
-+        applyVibratorGain();
-+    }
-+
-+    private void applyVibratorGain() {
-+        // Default 0xD4 (212): measured +3.2 dB LRA peak punch over 0x80 without 0xFF saturation.
-+        int gain = Math.max(0x40, Math.min(0xFF, getInt(KEY_VIBRATOR_GAIN, 0xD4)));
-+        SystemProperties.set("persist.sys.nubia.vibrator_gain",
-+                String.format(java.util.Locale.US, "0x%02X", gain));
-+    }
-+
-+    private void applyPixelDeviceConfigs() {
-+        for (String[] entry : PIXEL_DEVICE_CONFIGS) {
-+            try {
-+                DeviceConfig.setProperty(entry[0], entry[1], entry[2], false);
-+            } catch (RuntimeException e) {
-+                Slog.w(TAG, "DeviceConfig set failed " + entry[0] + "/" + entry[1] + ": " + e);
-+                return;
-+            }
-+        }
-+        Slog.i(TAG, "Applied " + PIXEL_DEVICE_CONFIGS.length + " Pixel DeviceConfig flags");
-+    }
-+
-+    private static final String[][] PIXEL_DEVICE_CONFIGS = {
-+        {"adaptive_charging", "adaptive_charging_enabled", "true"},
-+        {"adaptive_charging", "adaptive_charging_notification", "true"},
-+        {"adaptive_charging", "AdaptiveCharging__enabled", "true"},
-+        {"adaptive_charging", "AdaptiveCharging__enable_for_auto", "true"},
-+        {"adaptive_charging", "AdaptiveCharging__sessions_model_enabled", "true"},
-+        {"adaptive_charging", "AdaptiveCharging__v1_enabled", "true"},
-+        {"device_personalization_services", "AdaptiveAudio__enable_adaptive_audio", "true"},
-+        {"device_personalization_services", "AdaptiveAudio__show_promo_notification", "false"},
-+        {"device_personalization_services", "AdaptiveAudio__use_silence_detector_state_bug_fix", "true"},
-+        {"device_personalization_services", "Captions__enable_augmented_modality", "true"},
-+        {"device_personalization_services", "Captions__enable_augmented_modality_input", "true"},
-+        {"device_personalization_services", "Captions__enable_augmented_modality_language_detection", "true"},
-+        {"device_personalization_services", "Captions__enable_augmented_music", "false"},
-+        {"device_personalization_services", "Captions__enable_language_detection", "true"},
-+        {"device_personalization_services", "Captions__enable_punctuations", "true"},
-+        {"device_personalization_services", "Echo__smartspace_dedupe_fast_pair_notification", "true"},
-+        {"device_personalization_services", "Echo__smartspace_doorbell_aiai_loading_screen", "true"},
-+        {"device_personalization_services", "Echo__smartspace_doorbell_loading_screen_state", "2"},
-+        {"device_personalization_services", "Echo__smartspace_enable_async_icon", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_battery_notification_parser", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_bedtime_active_predictor", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_bedtime_reminder_predictor", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_bluetooth_metadata_parser", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_cross_device_timer", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_dark_launch_outlook_events", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_doorbell", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_doorbell_context_wrapper", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_doorbell_extras", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_dwb_bedtime_predictor", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_earthquake_alert_predictor", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_echo_settings", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_echo_unified_settings", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_eta_doordash", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_eta_lyft", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_food_delivery_eta", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_grocery", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_media_wake_lock_acquire", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_nap", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_nudge", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_outlook_events", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_package_delivery", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_paired_device_connections", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_paired_device_predictor", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_ridesharing_eta", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_safety_check_predictor", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_score_ranker", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_sensitive_notification_twiddler", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_step_predictor", "true"},
-+        {"device_personalization_services", "Echo__smartspace_enable_subcard_logging", "true"},
-+        {"device_personalization_services", "Echo__smartspace_gaia_twiddler", "true"},
-+        {"device_personalization_services", "Echo__smartspace_show_cross_device_timer_label", "true"},
-+        {"device_personalization_services", "Echo__smartspace_use_flashlight_action_chip", "true"},
-+        {"device_personalization_services", "Echo_smartspace__enable_flight_landing_smartspace_aiai", "true"},
-+        {"device_personalization_services", "Echo_smartspace__enable_hotel_smartspace_aiai", "true"},
-+        {"device_personalization_services", "Echo_smartspace__smartspace_enable_daily_forecast", "true"},
-+        {"device_personalization_services", "Echo_smartspace__smartspace_enable_timely_reminder", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_agsa_settings_read", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_cross_feature_rank_dedup_twiddler", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_encode_subcard_into_smartspace_target_id", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_fitbit_notifications", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_flight_landing_smartspace_aiai", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_hotel_smartspace_aiai", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_media_recs_for_driving", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_optin_bedtime_adjustment_provider", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_predictor_expiration", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_ring_channels_regex", "true"},
-+        {"device_personalization_services", "EchoSmartspace__enable_weather_data_extras", "true"},
-+        {"device_personalization_services", "EchoSmartspace__runtastic_check_pause_action", "true"},
-+        {"device_personalization_services", "EchoSmartspace__smartspace_enable_cross_device_alarm", "true"},
-+        {"device_personalization_services", "EchoSmartspace__smartspace_enable_daily_forecast", "true"},
-+        {"device_personalization_services", "EchoSmartspace__smartspace_enable_timely_reminder", "true"},
-+        {"device_personalization_services", "EchoSmartspace__smartspace_enable_tomorrow_forecast", "true"},
-+        {"device_personalization_services", "EchoSmartspace__strava_check_stop_action", "true"},
-+        {"device_personalization_services", "NotificationAssistant__enable_service", "true"},
-+        {"device_personalization_services", "NotificationAssistant__enable_upgrade_importance", "true"},
-+        {"device_personalization_services", "NotificationAssistant__importance_model_download_url",
-+                "https://www.gstatic.com/android/notifications/importance/v1/manifest.json"},
-+        {"device_personalization_services", "NotificationAssistant__importance_model_type", "channel_stats"},
-+        {"device_personalization_services", "NotificationAssistant__importance_model_version", "1"},
-+        {"device_personalization_services", "NotificationAssistant__max_importance_variance", "0.5"},
-+        {"device_personalization_services", "SimpleStorage__disable_live_translate_dao_provider", "false"},
-+        {"device_personalization_services", "Translate__app_blocklist", "com.google.android.talk"},
-+        {"device_personalization_services", "Translate__beta_audio_to_text_languages_in_live_caption", "ja"},
-+        {"device_personalization_services", "Translate__blue_chip_translate_enabled", "true"},
-+        {"device_personalization_services", "Translate__characterset_lang_detection_enabled", "true"},
-+        {"device_personalization_services", "Translate__copy_to_translate_enabled", "true"},
-+        {"device_personalization_services", "Translate__differentiate_simplified_and_traditional_chinese", "true"},
-+        {"device_personalization_services", "Translate__disable_session_state", "false"},
-+        {"device_personalization_services", "Translate__disable_translate_without_system_animation", "true"},
-+        {"device_personalization_services", "Translate__translation_service_enabled", "true"},
-+        {"device_personalization_services", "Translate__translator_expiration_enabled", "true"},
-+        {"device_personalization_services", "SmartRecPixelSearch__enable_gboard_suggestion", "true"},
-+        {"device_personalization_services", "SmartRecPixelSearch__enable_spelling_correction", "true"},
-+        {"device_personalization_services", "SmartRecCompose__enable_compose_action_filter", "true"},
-+        {"device_personalization_services", "SmartRecCompose__enable_deep_clu_model", "true"},
-+        {"device_personalization_services", "SmartDictation__enable_alternatives_from_past_corrections", "true"},
-+        {"device_personalization_services", "SmartDictation__enable_alternatives_from_speech_hypotheses", "true"},
-+        {"device_personalization_services", "SmartDictation__enable_biasing_for_commands", "true"},
-+        {"device_personalization_services", "SmartDictation__enable_biasing_for_contacts", "true"},
-+        {"device_personalization_services", "SmartDictation__enable_biasing_for_contacts_learned_from_past_corrections", "true"},
-+        {"device_personalization_services", "SmartDictation__enable_biasing_for_interests_model", "true"},
-+        {"device_personalization_services", "SmartDictation__enable_biasing_for_past_correction", "true"},
-+        {"device_personalization_services", "SmartDictation__enable_biasing_for_screen_context", "true"},
-+        {"device_personalization_services", "SmartDictation__enable_selection_filtering", "true"},
-+        {"device_personalization_services", "Overview__enable_lens_r_overview_long_press", "true"},
-+        {"device_personalization_services", "Overview__enable_lens_r_overview_select_mode", "true"},
-+        {"device_personalization_services", "Overview__enable_lens_r_overview_translate_action", "true"},
-+        {"device_personalization_services", "WallpaperEffects__enable_cinematic_effect", "true"},
-+        {"device_personalization_services", "WallpaperEffects__enable_cinematic_mdd", "true"},
-+        {"device_personalization_services", "WallpaperEffects__return_texturedmesh_with_error_status", "true"},
-+        {"device_personalization_services", "WallpaperEffects__use_gpu", "true"},
-+        {"device_personalization_services", "WallpaperEffects__enable_cinematic_assets_model", "true"},
-+        {"device_personalization_services", "NowPlaying__youtube_export_enabled", "true"},
-+        // Keep DSP SoundTrigger off: QCOM STHAL crashes on Pixel UUID 9f6ad62a (-22), restarting audioserver.
-+        {"device_personalization_services", "NowPlaying__now_playing_allowed", "false"},
-+        {"device_personalization_services", "NowPlaying__capture_own_speaker_allowed", "false"},
-+        {"device_personalization_services", "NowPlaying__ambient_music_on_demand_enabled", "true"},
-+        {"device_personalization_services", "NowPlaying__ambient_music_handle_results_with_search", "true"},
-+        {"device_personalization_services", "NowPlaying__handle_ambient_music_results_with_history", "true"},
-+        {"device_personalization_services", "NowPlaying__favorites_enabled", "true"},
-+        {"device_personalization_services", "NowPlaying__history_summary_enabled", "true"},
-+        {"device_personalization_services", "NowPlaying__ambient_music_notification_show_assistant_text", "true"},
-+        {"device_personalization_services", "NowPlaying__handle_ambient_music_results_with_assistant", "true"},
-+        {"device_personalization_services", "NowPlaying__fast_recognition_ui_cleanup_enabled", "true"},
-+        {"device_personalization_services", "NowPlaying__labs_personalized_shard_allowed", "true"},
-+        {"device_personalization_services", "Screenshot__enable_quick_share_smart_action", "true"},
-+        {"device_personalization_services", "Screenshot__enable_screenshot_notification_smart_actions", "true"},
-+        {"device_personalization_services", "Screenshot__enable_lens_screenshots_search_action", "true"},
-+        {"device_personalization_services", "Screenshot__enable_lens_screenshots_translate_action", "true"},
-+        {"launcher", "enable_one_search", "true"},
-+        {"launcher", "ENABLE_LOCAL_RECOMMENDED_WIDGETS_FILTER", "true"},
-+        {"launcher", "ENABLE_SMARTSPACE_ENHANCED", "true"},
-+        {"launcher", "ENABLE_WIDGETS_PICKER_AIAI_SEARCH", "true"},
-+        {"launcher", "ENABLE_QUICK_LAUNCH_V2", "true"},
-+        {"launcher", "GBOARD_UPDATE_ENTER_KEY", "true"},
-+        {"launcher", "enable_quick_launch_v2", "true"},
-+        {"systemui", "quick_access_wallet_enabled", "true"},
-+        {"systemui", "enable_screenshot_corner_flow", "true"},
-+        {"systemui", "enable_screenshot_notification_smart_actions", "true"},
-+        {"systemui", "enable_screenshot_scrolling", "true"},
-+        {"notification_assistant", "generate_actions", "true"},
-+        {"notification_assistant", "generate_replies", "true"},
-+        {"privacy", "location_accuracy_enabled", "true"},
-+        {"privacy", "permissions_hub_enabled", "true"},
-+        {"privacy", "permissions_hub_2_enabled", "true"},
-+        {"privacy", "privacy_dashboard_7_day_toggle", "true"},
-+        {"privacy", "warning_banner_enabled", "true"},
-+        {"privacy", "safety_protection_enabled", "true"},
-+    };
-+
-+    private void scheduleAutoOff() {
-+        mHandler.removeCallbacks(mAutoOff);
-+        if (getInt(KEY_SEPARATION, 0) == 1 && getInt(KEY_SEPARATION_AUTO_OFF, 0) == 1) {
-+            mHandler.postDelayed(mAutoOff, AUTO_OFF_DELAY_MS);
-+        }
-+    }
-+
-+    private void evaluate() {
-+        boolean separation = getInt(KEY_SEPARATION, 0) == 1;
-+
-+        // Automatic switch-on once the battery reached the configured level while charging.
-+        int autoOn = getInt(KEY_SEPARATION_AUTO_ON_LEVEL, 0);
-+        if (!separation && autoOn > 0 && mPlugged && mLevel >= autoOn) {
-+            Slog.i(TAG, "Level " + mLevel + " >= " + autoOn + ": turning charge separation on");
-+            putInt(KEY_SEPARATION, 1);
-+            return; // the settings change re-enters evaluate()
-+        }
-+        if (separation && !mScreenOn) {
-+            scheduleAutoOff();
-+        }
-+
-+        // Charge limit with a small hysteresis; only meaningful while plugged in.
-+        int limit = getInt(KEY_CHARGE_LIMIT, 100);
-+        if (limit >= 100 || !mPlugged) {
-+            mLimitReached = false;
-+        } else if (mLevel >= limit) {
-+            mLimitReached = true;
-+        } else if (mLevel >= 0 && mLevel <= limit - LIMIT_HYSTERESIS) {
-+            mLimitReached = false;
-+        }
-+
-+        // battery_charging_enabled: 0 = the charger powers the phone only (separation / limit)
-+        writeNode(BYPASS_NODE, separation || mLimitReached ? "0" : "1");
-+        writeNode(TURBO_NODE, getInt(KEY_TURBO, 0) == 1 ? "1" : "0");
-+    }
-+
-+    private int getInt(String key, int def) {
-+        return Settings.Global.getInt(mContext.getContentResolver(), key, def);
-+    }
-+
-+    private void putInt(String key, int value) {
-+        Settings.Global.putInt(mContext.getContentResolver(), key, value);
-+    }
-+
-+    private static void writeNode(String path, String value) {
-+        try (FileOutputStream out = new FileOutputStream(path)) {
-+            out.write(value.getBytes());
-+        } catch (IOException e) {
-+            Slog.w(TAG, "Cannot write " + value + " to " + path + ": " + e.getMessage());
-+        }
-+    }
-+}
-diff --git a/services/core/java/com/android/server/NubiaVendorConfigService.java b/services/core/java/com/android/server/NubiaVendorConfigService.java
-new file mode 100644
-index 000000000000..44ed33edbe91
---- /dev/null
-+++ b/services/core/java/com/android/server/NubiaVendorConfigService.java
-@@ -0,0 +1,179 @@
-+/*
-+ * Compatibility implementation of ZTE/Nubia's "vendorconfig" binder service
-+ * (com.zte.vendorconfig.IVendorConfig) inside system_server. Persists key-value pairs to
-+ * /data/system/nubia_vendorconfig.xml instead of touching the raw ztecfg block partition.
-+ */
-+package com.android.server;
-+
-+import android.os.Binder;
-+import android.os.Parcel;
-+import android.os.RemoteException;
-+import android.util.AtomicFile;
-+import android.util.Slog;
-+
-+import java.io.File;
-+import java.io.FileInputStream;
-+import java.io.FileOutputStream;
-+import java.io.IOException;
-+import java.util.HashMap;
-+import java.util.Map;
-+import java.util.Properties;
-+
-+final class NubiaVendorConfigService extends Binder {
-+    private static final String TAG = "NubiaVendorConfig";
-+    private static final String DESCRIPTOR = "com.zte.vendorconfig.IVendorConfig";
-+    private static final String STORE_PATH = "/data/system/nubia_vendorconfig.xml";
-+
-+    private static final int CFGSUCCESS = 1;
-+    private static final int CFGFAILED = -1;
-+
-+    private static final int TX_CFG_SET_INT = FIRST_CALL_TRANSACTION;      // 1
-+    private static final int TX_CFG_SET = FIRST_CALL_TRANSACTION + 1;      // 2
-+    private static final int TX_CFG_GET_INT = FIRST_CALL_TRANSACTION + 2;  // 3
-+    private static final int TX_CFG_GET = FIRST_CALL_TRANSACTION + 3;      // 4
-+    private static final int TX_UNSET = FIRST_CALL_TRANSACTION + 4;        // 5
-+
-+    private final Object mLock = new Object();
-+    private final Map<String, String> mValues = new HashMap<>();
-+    private final AtomicFile mStore = new AtomicFile(new File(STORE_PATH));
-+    private boolean mStorageReady;
-+    private boolean mDirty;
-+
-+    NubiaVendorConfigService() {
-+        attachInterface(null, DESCRIPTOR);
-+    }
-+
-+    void onBootCompleted() {
-+        synchronized (mLock) {
-+            mStorageReady = true;
-+            if (mStore.exists()) {
-+                Properties props = new Properties();
-+                try (FileInputStream in = mStore.openRead()) {
-+                    props.loadFromXML(in);
-+                    for (String k : props.stringPropertyNames()) {
-+                        mValues.putIfAbsent(k, props.getProperty(k));
-+                    }
-+                } catch (IOException e) {
-+                    Slog.w(TAG, "Failed to load vendorconfig store", e);
-+                }
-+            }
-+            if (mDirty) {
-+                saveLocked();
-+            }
-+        }
-+    }
-+
-+    @Override
-+    protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
-+            throws RemoteException {
-+        if (code == INTERFACE_TRANSACTION) {
-+            reply.writeString(DESCRIPTOR);
-+            return true;
-+        }
-+        switch (code) {
-+            case TX_CFG_SET_INT: {
-+                data.enforceInterface(DESCRIPTOR);
-+                String key = data.readString();
-+                int value = data.readInt();
-+                int rc = setValue(key, Integer.toString(value));
-+                reply.writeNoException();
-+                reply.writeInt(rc);
-+                return true;
-+            }
-+            case TX_CFG_SET: {
-+                data.enforceInterface(DESCRIPTOR);
-+                String key = data.readString();
-+                String value = data.readString();
-+                int rc = setValue(key, value);
-+                reply.writeNoException();
-+                reply.writeInt(rc);
-+                return true;
-+            }
-+            case TX_CFG_GET_INT: {
-+                data.enforceInterface(DESCRIPTOR);
-+                String key = data.readString();
-+                int def = data.readInt();
-+                int res = getInt(key, def);
-+                reply.writeNoException();
-+                reply.writeInt(res);
-+                return true;
-+            }
-+            case TX_CFG_GET: {
-+                data.enforceInterface(DESCRIPTOR);
-+                String key = data.readString();
-+                String def = data.readString();
-+                String res = getString(key, def);
-+                reply.writeNoException();
-+                reply.writeString(res);
-+                return true;
-+            }
-+            case TX_UNSET: {
-+                data.enforceInterface(DESCRIPTOR);
-+                String key = data.readString();
-+                int rc = unset(key);
-+                reply.writeNoException();
-+                reply.writeInt(rc);
-+                return true;
-+            }
-+            default:
-+                return super.onTransact(code, data, reply, flags);
-+        }
-+    }
-+
-+    private int setValue(String key, String value) {
-+        if (key == null || value == null) return CFGFAILED;
-+        synchronized (mLock) {
-+            mValues.put(key, value);
-+            mDirty = true;
-+            if (mStorageReady) saveLocked();
-+        }
-+        return CFGSUCCESS;
-+    }
-+
-+    private int getInt(String key, int def) {
-+        if (key == null) return def;
-+        synchronized (mLock) {
-+            String v = mValues.get(key);
-+            if (v == null) return def;
-+            try {
-+                return Integer.parseInt(v);
-+            } catch (NumberFormatException e) {
-+                return def;
-+            }
-+        }
-+    }
-+
-+    private String getString(String key, String def) {
-+        if (key == null) return def;
-+        synchronized (mLock) {
-+            String v = mValues.get(key);
-+            return v != null ? v : def;
-+        }
-+    }
-+
-+    private int unset(String key) {
-+        if (key == null) return CFGFAILED;
-+        synchronized (mLock) {
-+            if (mValues.remove(key) != null) {
-+                mDirty = true;
-+                if (mStorageReady) saveLocked();
-+            }
-+        }
-+        return CFGSUCCESS;
-+    }
-+
-+    private void saveLocked() {
-+        Properties props = new Properties();
-+        props.putAll(mValues);
-+        FileOutputStream out = null;
-+        try {
-+            out = mStore.startWrite();
-+            props.storeToXML(out, "Nubia vendorconfig store");
-+            mStore.finishWrite(out);
-+            mDirty = false;
-+        } catch (IOException e) {
-+            Slog.w(TAG, "Failed to save vendorconfig store", e);
-+            if (out != null) mStore.failWrite(out);
-+        }
-+    }
-+}
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient.java
 index cd864eb43e84..cb0fe8e93886 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient.java
@@ -1333,10 +171,10 @@ index 776435d5abc8..86e5054525e8 100644
          }
      }
 diff --git a/services/core/java/com/android/server/input/InputManagerService.java b/services/core/java/com/android/server/input/InputManagerService.java
-index 841cb61601ea..736b20522f15 100644
+index fae546b85a8a..e1a38bd67757 100644
 --- a/services/core/java/com/android/server/input/InputManagerService.java
 +++ b/services/core/java/com/android/server/input/InputManagerService.java
-@@ -2539,6 +2539,18 @@ public class InputManagerService extends IInputManager.Stub
+@@ -2607,6 +2607,18 @@ public class InputManagerService extends IInputManager.Stub
                      args).sendToTarget();
          }
  
@@ -1356,10 +194,10 @@ index 841cb61601ea..736b20522f15 100644
              final boolean micMute = ((switchValues & SW_MUTE_DEVICE_BIT) != 0);
              AudioManager audioManager = mContext.getSystemService(AudioManager.class);
 diff --git a/services/core/java/com/android/server/pm/ComputerEngine.java b/services/core/java/com/android/server/pm/ComputerEngine.java
-index 3300f3481792..50a8910c2651 100644
+index d89a830ed7c6..d7c595d1b56c 100644
 --- a/services/core/java/com/android/server/pm/ComputerEngine.java
 +++ b/services/core/java/com/android/server/pm/ComputerEngine.java
-@@ -1076,6 +1076,11 @@ public class ComputerEngine implements Computer {
+@@ -1078,6 +1078,11 @@ public class ComputerEngine implements Computer {
          final int size = allHomeCandidates.size();
          for (int i = 0; i < size; i++) {
              final ResolveInfo ri = allHomeCandidates.get(i);
@@ -1372,10 +210,10 @@ index 3300f3481792..50a8910c2651 100644
                  lastComponent = ri.activityInfo.getComponentName();
                  lastPriority = ri.priority;
 diff --git a/services/java/com/android/server/SystemServer.java b/services/java/com/android/server/SystemServer.java
-index a184d6a7efe8..2ea7929d4733 100644
+index 4bb406fc598d..49a52fc96e86 100644
 --- a/services/java/com/android/server/SystemServer.java
 +++ b/services/java/com/android/server/SystemServer.java
-@@ -1470,6 +1470,10 @@ public final class SystemServer implements Dumpable {
+@@ -1480,6 +1480,10 @@ public final class SystemServer implements Dumpable {
          mSystemServiceManager.startService(BatteryService.class);
          t.traceEnd();
  

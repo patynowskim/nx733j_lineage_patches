@@ -1,10 +1,10 @@
 diff --git a/Android.bp b/Android.bp
-index 745ee9d..cd50e66 100644
+index 02e6e8a..70cf92d 100644
 --- a/Android.bp
 +++ b/Android.bp
-@@ -103,7 +103,7 @@ cc_library {
+@@ -185,7 +185,7 @@ cc_library {
+     name: "libdng_sdk",
      host_supported: true,
-     sdk_version: "current",
      defaults: ["libdng_sdk-defaults"],
 -    vendor_available: true,
 +    // vendor_available: true,  // disabled: vendor is prebuilt (cut vendor cascade)

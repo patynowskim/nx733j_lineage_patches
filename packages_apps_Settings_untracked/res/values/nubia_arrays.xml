@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="nubia_limit_entries">
+        <item>No limit</item>
+        <item>90%</item>
+        <item>85%</item>
+        <item>80%</item>
+    </string-array>
+    <string-array name="nubia_limit_values">
+        <item>100</item>
+        <item>90</item>
+        <item>85</item>
+        <item>80</item>
+    </string-array>
+    <string-array name="nubia_auto_on_entries">
+        <item>Off</item>
+        <item>At 60%</item>
+        <item>At 70%</item>
+        <item>At 80%</item>
+        <item>At 90%</item>
+    </string-array>
+    <string-array name="nubia_auto_on_values">
+        <item>0</item>
+        <item>60</item>
+        <item>70</item>
+        <item>80</item>
+        <item>90</item>
+    </string-array>
+</resources>

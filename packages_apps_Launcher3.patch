@@ -1,5 +1,18 @@
+diff --git a/Android.bp b/Android.bp
+index 72e18b77f4..11825a6bd6 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -179,7 +179,7 @@ genrule {
+     tools: [
+         "launcher-build-config-tool",
+     ],
+-    cmd: " $(location launcher-build-config-tool) > $(out)",
++    cmd: " $(location launcher-build-config-tool) -e QSB_ON_FIRST_SCREEN > $(out)",
+     out: ["BuildConfig.java"],
+ }
+ 
 diff --git a/res/xml/launcher_preferences.xml b/res/xml/launcher_preferences.xml
-index c5a1420c39..10c5af95cc 100644
+index 3ef7795214..245ef6e4fd 100644
 --- a/res/xml/launcher_preferences.xml
 +++ b/res/xml/launcher_preferences.xml
 @@ -27,7 +27,7 @@
@@ -11,7 +24,7 @@ index c5a1420c39..10c5af95cc 100644
          android:key="pref_sleep_gesture"
          android:persistent="true"
          android:title="@string/pref_sleep_gesture_title"
-@@ -95,7 +95,7 @@
+@@ -70,7 +70,7 @@
          android:key="pref_allapps_themed_icons"
          android:title="@string/pref_themed_icons_title"
          android:summary="@string/pref_themed_icons_summary"
@@ -19,15 +32,15 @@ index c5a1420c39..10c5af95cc 100644
 +        android:defaultValue="true"
          android:persistent="true" />
  
-     <SwitchPreferenceCompat
+     <androidx.preference.PreferenceScreen
 diff --git a/src/com/android/launcher3/LauncherPrefs.kt b/src/com/android/launcher3/LauncherPrefs.kt
-index 0295ae75d9..13f019c491 100644
+index c624c3530d..fb8d1fa08f 100644
 --- a/src/com/android/launcher3/LauncherPrefs.kt
 +++ b/src/com/android/launcher3/LauncherPrefs.kt
-@@ -249,11 +249,11 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
-         @JvmField
-         val ENABLE_TWOLINE_ALLAPPS_TOGGLE = backedUpItem("pref_enable_two_line_toggle", false)
-         @JvmField val WORKSPACE_LOCK = backedUpItem("pref_workspace_lock", false)
+@@ -261,11 +261,11 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
+                 DefaultsValueProvider.get(context).enableTwoLineToggle
+             }
+ 
 -        @JvmField val ALLAPPS_THEMED_ICONS = backedUpItem("pref_allapps_themed_icons", false)
 +        @JvmField val ALLAPPS_THEMED_ICONS = backedUpItem("pref_allapps_themed_icons", true)
          @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
@@ -35,19 +48,6 @@ index 0295ae75d9..13f019c491 100644
          @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
 -        @JvmField val SLEEP_GESTURE = backedUpItem("pref_sleep_gesture", false)
 +        @JvmField val SLEEP_GESTURE = backedUpItem("pref_sleep_gesture", true)
+         @JvmField val WORKSPACE_LOCK = backedUpItem("pref_workspace_lock", false)
          @JvmField
          val PROMISE_ICON_IDS = nonRestorableItem(InstallSessionHelper.PROMISE_ICON_IDS, "")
-         @JvmField val WORK_EDU_STEP = backedUpItem("showed_work_profile_edu", 0)
-diff --git a/src_build_config/com/android/launcher3/BuildConfig.java b/src_build_config/com/android/launcher3/BuildConfig.java
-index 96a8ab659d..3d39c37b6e 100644
---- a/src_build_config/com/android/launcher3/BuildConfig.java
-+++ b/src_build_config/com/android/launcher3/BuildConfig.java
-@@ -24,7 +24,7 @@ public final class BuildConfig {
-      * Flag to state if the QSB is on the first screen and placed on the top,
-      * this can be overwritten in other launchers with a different value, if needed.
-      */
--    public static final boolean QSB_ON_FIRST_SCREEN = false;
-+    public static final boolean QSB_ON_FIRST_SCREEN = true;
- 
-     /**
-      * Flag to control various developer centric features

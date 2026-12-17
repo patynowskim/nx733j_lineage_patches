@@ -1,8 +1,8 @@
 diff --git a/services/audioflinger/AudioFlinger.cpp b/services/audioflinger/AudioFlinger.cpp
-index 1c19c2bc23..111632a4a8 100644
+index b37dc6fbba..162c2c71bf 100644
 --- a/services/audioflinger/AudioFlinger.cpp
 +++ b/services/audioflinger/AudioFlinger.cpp
-@@ -4074,8 +4074,11 @@ status_t AudioFlinger::createEffect(const media::CreateEffectRequest& request,
+@@ -4219,8 +4219,11 @@ status_t AudioFlinger::createEffect(const media::CreateEffectRequest& request,
      const AudioDeviceTypeAddr device = VALUE_OR_RETURN_STATUS(
              aidl2legacy_AudioDeviceTypeAddress(request.device));
      AttributionSourceState adjAttributionSource = request.attributionSource;

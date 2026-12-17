@@ -1,8 +1,8 @@
 diff --git a/res/values-pl/strings.xml b/res/values-pl/strings.xml
-index a93c720..beaf2f9 100644
+index a11d3b2..f142225 100644
 --- a/res/values-pl/strings.xml
 +++ b/res/values-pl/strings.xml
-@@ -188,6 +188,7 @@
+@@ -217,6 +217,7 @@
      <string name="home_answer_call_summary">Odbieraj połączenia przychodzące za pomocą przycisku \"Ekranu głównego\"</string>
      <string name="extras_title">Dodatki</string>
      <string name="additional_buttons_title">Dodatkowe przyciski</string>
@@ -11,10 +11,10 @@ index a93c720..beaf2f9 100644
      <string name="click_partial_screenshot_summary"> Wciśnij przyciski ściszania i zasilania, aby wykonać częściowy zrzut ekranu</string>
      <string name="button_backlight_title">Podświetlenie</string>
 diff --git a/res/values/strings.xml b/res/values/strings.xml
-index f4f63eb..d1deaeb 100644
+index 955324b..3041afb 100644
 --- a/res/values/strings.xml
 +++ b/res/values/strings.xml
-@@ -228,6 +228,7 @@
+@@ -270,6 +270,7 @@
      <string name="home_answer_call_summary">Answer incoming calls by pressing the home button</string>
      <string name="extras_title">Extras</string>
      <string name="additional_buttons_title">Additional buttons</string>
@@ -38,7 +38,7 @@ index 72f2b36..47c9457 100644
          android:key="volume_keys"
          android:title="@string/hardware_keys_volume_keys_title" >
 diff --git a/src/org/lineageos/lineageparts/input/ButtonSettings.java b/src/org/lineageos/lineageparts/input/ButtonSettings.java
-index e14655c..766ec1d 100644
+index 47b6daf..fd00164 100644
 --- a/src/org/lineageos/lineageparts/input/ButtonSettings.java
 +++ b/src/org/lineageos/lineageparts/input/ButtonSettings.java
 @@ -12,11 +12,17 @@ import static com.android.systemui.shared.recents.utilities.Utilities.isLargeScr
@@ -123,7 +123,7 @@ index e14655c..766ec1d 100644
          // Power button ends calls.
          mPowerEndCall = findPreference(KEY_POWER_END_CALL);
  
-@@ -547,6 +578,202 @@ public class ButtonSettings extends SettingsPreferenceFragment
+@@ -552,6 +583,202 @@ public class ButtonSettings extends SettingsPreferenceFragment
                  (incallHomeBehavior == LineageSettings.Secure.RING_HOME_BUTTON_BEHAVIOR_ANSWER);
              mHomeAnswerCall.setChecked(homeButtonAnswersCall);
          }
@@ -326,7 +326,7 @@ index e14655c..766ec1d 100644
      }
  
      private ListPreference initList(String key, Action value) {
-@@ -951,6 +1178,9 @@ public class ButtonSettings extends SettingsPreferenceFragment
+@@ -956,6 +1183,9 @@ public class ButtonSettings extends SettingsPreferenceFragment
                      result.add(KEY_EDGE_LONG_SWIPE);
                  }
              }

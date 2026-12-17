@@ -1,8 +1,8 @@
 diff --git a/scripts/check_boot_jars/package_allowed_list.txt b/scripts/check_boot_jars/package_allowed_list.txt
-index 95fe0b3d2..feb6965aa 100644
+index 335d29c59..ea2bec515 100644
 --- a/scripts/check_boot_jars/package_allowed_list.txt
 +++ b/scripts/check_boot_jars/package_allowed_list.txt
-@@ -304,3 +304,7 @@ qcom.fmradio
+@@ -244,3 +244,7 @@ qcom.fmradio
  ###################################################
  # IFAA Manager used for Alipay and/or WeChat payment
  org\.ifaa\.android\.manager.*
@@ -11,10 +11,10 @@ index 95fe0b3d2..feb6965aa 100644
 +com\.redmagic(\..*)?
 +cn\.nubia(\..*)?
 diff --git a/ui/build/ninja.go b/ui/build/ninja.go
-index 2b31024d4..ea0ce7455 100644
+index d608b9a83..2f5331125 100644
 --- a/ui/build/ninja.go
 +++ b/ui/build/ninja.go
-@@ -352,7 +352,7 @@ func (c *ninjaStucknessChecker) check(ctx Context, config Config) {
+@@ -450,7 +450,7 @@ func (c *ninjaStucknessChecker) check(ctx Context, config Config) {
  		commandText := fmt.Sprintf("pstree -palT %v || ps -ef", os.Getpid())
  
  		cmd := Command(ctx, config, nil, "dump process tree", "bash", "-c", commandText)

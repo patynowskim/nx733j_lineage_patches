@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Apply NX733J LineageOS framework/SDK/Settings patches on top of a clean repo sync.
+# Apply NX733J LineageOS 24.0 (Android 17) framework/SDK/Settings patches on top of a clean repo sync.
 set -euo pipefail
-ROOT=${1:-/home/mp/lineage-23.2}
+ROOT=${1:-/home/mp/lineage-24.0}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 REPOS=(
@@ -10,6 +10,7 @@ REPOS=(
   "external/google-highway:external_google-highway.patch"
   "external/libjxl:external_libjxl.patch"
   "external/skia:external_skia.patch"
+  "frameworks/av:frameworks_av.patch"
   "frameworks/base:frameworks_base.patch"
   "lineage-sdk:lineage-sdk.patch"
   "packages/apps/Launcher3:packages_apps_Launcher3.patch"
@@ -17,6 +18,7 @@ REPOS=(
   "packages/apps/Settings:packages_apps_Settings.patch"
   "packages/modules/Permission:packages_modules_Permission.patch"
   "packages/overlays/Lineage:packages_overlays_Lineage.patch"
+  "system/vold:system_vold.patch"
 )
 
 for item in "${REPOS[@]}"; do
@@ -31,4 +33,9 @@ done
 if [ -d "$HERE/frameworks_base_untracked" ]; then
   echo "== copying untracked files -> $ROOT/frameworks/base =="
   cp -a "$HERE/frameworks_base_untracked/." "$ROOT/frameworks/base/"
+fi
+
+if [ -d "$HERE/packages_apps_Settings_untracked" ]; then
+  echo "== copying untracked files -> $ROOT/packages/apps/Settings =="
+  cp -a "$HERE/packages_apps_Settings_untracked/." "$ROOT/packages/apps/Settings/"
 fi
