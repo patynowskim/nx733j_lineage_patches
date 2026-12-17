@@ -46,14 +46,21 @@ public final class PixelPropsUtils {
         final String fingerprint;
         final int initialSdkInt;
         final String hardware;
+        final String securityPatch;
 
         DeviceProfile(String model, String product, String fingerprint,
                 int initialSdkInt, String hardware) {
+            this(model, product, fingerprint, initialSdkInt, hardware, null);
+        }
+
+        DeviceProfile(String model, String product, String fingerprint,
+                int initialSdkInt, String hardware, String securityPatch) {
             this.model = model;
             this.product = product;
             this.fingerprint = fingerprint;
             this.initialSdkInt = initialSdkInt;
             this.hardware = hardware;
+            this.securityPatch = securityPatch;
         }
     }
 
@@ -161,6 +168,11 @@ public final class PixelPropsUtils {
         if (TextUtils.isEmpty(packageName) && TextUtils.isEmpty(processName)) return;
 
         final String target = !TextUtils.isEmpty(processName) ? processName : packageName;
+        if ("com.google.android.gms.unstable".equals(target)
+                && SystemProperties.getBoolean("persist.sys.pif.enabled", true)) {
+            applyProfile(target, resolvePlayIntegrityProfile());
+            return;
+        }
         for (String excluded : EXCLUDED_SUBSTRINGS) {
             if (target.contains(excluded)
                     || (packageName != null && packageName.contains(excluded))) {
@@ -202,6 +214,16 @@ public final class PixelPropsUtils {
         return null;
     }
 
+    private static DeviceProfile resolvePlayIntegrityProfile() {
+        String model = SystemProperties.get("persist.sys.pif.model", PIXEL_8_PRO.model);
+        String product = SystemProperties.get("persist.sys.pif.product", PIXEL_8_PRO.product);
+        String fingerprint = SystemProperties.get(
+                "persist.sys.pif.fingerprint", PIXEL_8_PRO.fingerprint);
+        String patch = SystemProperties.get("persist.sys.pif.security_patch", "2024-08-05");
+        int firstApi = SystemProperties.getInt("persist.sys.pif.first_api_level", 32);
+        return new DeviceProfile(model, product, fingerprint, firstApi, null, patch);
+    }
+
     private static void applyProfile(String target, DeviceProfile profile) {
         if (DEBUG) {
             Log.d(TAG, "Spoofing " + target + " -> " + profile.model + " (" + profile.product + ")");
@@ -223,6 +245,9 @@ public final class PixelPropsUtils {
         }
         if (profile.initialSdkInt != -1) {
             setPropValue(Build.VERSION.class, "DEVICE_INITIAL_SDK_INT", profile.initialSdkInt);
+        }
+        if (!TextUtils.isEmpty(profile.securityPatch)) {
+            setPropValue(Build.VERSION.class, "SECURITY_PATCH", profile.securityPatch);
         }
     }
 

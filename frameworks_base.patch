@@ -112,6 +112,42 @@ index eb873efb1d2f..943f77196f0f 100644
 +        <permission name="android.permission.ACCESS_CONTEXTUAL_SEARCH" />
      </privapp-permissions>
  </permissions>
+diff --git a/keystore/java/android/security/keystore2/AndroidKeyStoreSpi.java b/keystore/java/android/security/keystore2/AndroidKeyStoreSpi.java
+index 3694e59b034a..123317dcd490 100644
+--- a/keystore/java/android/security/keystore2/AndroidKeyStoreSpi.java
++++ b/keystore/java/android/security/keystore2/AndroidKeyStoreSpi.java
+@@ -19,12 +19,14 @@ package android.security.keystore2;
+ import static android.security.keystore2.AndroidKeyStoreCipherSpiBase.DEFAULT_MGF1_DIGEST;
+ 
+ import android.annotation.NonNull;
++import android.app.ActivityThread;
+ import android.hardware.biometrics.BiometricManager;
+ import android.hardware.security.keymint.EcCurve;
+ import android.hardware.security.keymint.HardwareAuthenticatorType;
+ import android.hardware.security.keymint.KeyParameter;
+ import android.hardware.security.keymint.SecurityLevel;
+ import android.os.StrictMode;
++import android.os.SystemProperties;
+ import android.security.Flags;
+ import android.security.GateKeeper;
+ import android.security.KeyStore2;
+@@ -179,8 +181,16 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
+         }
+     }
+ 
++    private static boolean isGmsAttestationBlocked() {
++        return SystemProperties.getBoolean("persist.sys.pif.enabled", true)
++                && "com.google.android.gms.unstable".equals(ActivityThread.currentProcessName());
++    }
++
+     @Override
+     public Certificate[] engineGetCertificateChain(String alias) {
++        if (isGmsAttestationBlocked()) {
++            throw new UnsupportedOperationException();
++        }
+         KeyEntryResponse response = getKeyMetadata(alias);
+ 
+         if (response == null || response.metadata.certificate == null) {
 diff --git a/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java b/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java
 index 1496e468ca6d..284fbeb5d1f9 100644
 --- a/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java
